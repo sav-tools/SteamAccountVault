@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Windows-only: the staging folder is created with an explicit,
+         user-restricted ACL, which needs the Windows access-control APIs. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SAV.Updates</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SAV.UnitTests" />
+  </ItemGroup>
+  <!-- Test-identity builds only: the throwaway trust file written by the
+       end-to-end script, kept outside the repository. -->
+  <ItemGroup Condition="'$(SavTestIdentity)' == 'true'">
+    <Compile Include="$(SavTestTrustFile)" />
+  </ItemGroup>
+</Project>

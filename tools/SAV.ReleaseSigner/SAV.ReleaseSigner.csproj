@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The release signer. A maintainer tool: never shipped, never run by SAV.
+       See docs/RELEASE_SIGNING.md for the procedure it implements. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>sav-release-signer</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/SAV.Updates/SAV.Updates.csproj" />
+  </ItemGroup>
+</Project>

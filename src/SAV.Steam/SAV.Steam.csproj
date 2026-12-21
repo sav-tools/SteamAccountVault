@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Windows-only: registry and process APIs. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SAV.Steam</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SAV.Core/SAV.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- EarliestConfirmedClientStart is a pure function extracted from
+         GetSteamStartedAt so the rule can be tested at all. The method itself
+         enumerates live processes and no test can drive it. -->
+    <InternalsVisibleTo Include="SAV.UnitTests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,383 @@
+﻿<Window x:Class="SAV.Desktop.Views.ShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="clr-namespace:SAV.Desktop.Services"
+        xmlns:vm="clr-namespace:SAV.Desktop.ViewModels"
+        xmlns:views="clr-namespace:SAV.Desktop.Views"
+        Title="Steam Account Vault"
+        Height="900" Width="1440" MinHeight="680" MinWidth="1080"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgDeep}"
+        FlowDirection="{Binding IsArabic, Converter={StaticResource Flow}}"
+        TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="True">
+
+    <Grid>
+      <!-- Collapsed, not merely covered, while the lock is on. An opaque
+           overlay hides the account list from someone looking at the screen,
+           which is what the lock is for, but a Visible element stays in the
+           UI Automation tree: a screen reader or any automation client could
+           still read every account name straight through the lock. Collapsing
+           removes it from layout and from that tree. The lock is still a
+           privacy screen and not a security boundary, since accounts.db sits
+           beside it readable by anything running as this user, but it should
+           at least hold against the thing it is shown for. -->
+      <Grid x:Name="ShellRoot"
+            Visibility="{Binding IsLocked, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="248" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== sidebar ===================== -->
+        <Border Grid.Column="0" Background="{DynamicResource Sidebar}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.22" Color="#0A1930" />
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- brand -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="22,26,22,30">
+                    <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource AccentGradient}">
+                        <TextBlock Text="SAV" Foreground="White" FontWeight="Bold" FontSize="13"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{svc:Loc App.Name}" Style="{StaticResource Body}"
+                                   FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="{Binding VersionLine, Mode=OneTime}" Style="{StaticResource Muted}" FontSize="11" />
+                        <!-- Update marker: a quiet link to Settings, not a dialog.
+                             Separate from Refresh, which re-reads Steam. -->
+                        <Button x:Name="UpdateIndicator" Margin="0,4,0,0" Padding="0" Cursor="Hand"
+                                HorizontalAlignment="Left" Background="Transparent" BorderThickness="0"
+                                Command="{Binding NavigateCommand}" CommandParameter="Settings"
+                                Visibility="{Binding Updates.ShowIndicator, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}"
+                                AutomationProperties.Name="{svc:Loc Update.Indicator}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Chip" CornerRadius="9" Padding="8,2" Background="{DynamicResource AccentTint}"
+                                            BorderBrush="{DynamicResource Accent}" BorderThickness="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                       FontSize="10" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{svc:Loc Update.Indicator}" Margin="5,0,0,0" FontSize="11"
+                                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Chip" Property="BorderThickness" Value="2" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- navigation -->
+                <StackPanel Grid.Row="1" Margin="14,0">
+                    <views:NavItem Label="{svc:Loc Nav.AllAccounts}" Glyph="&#xE902;" PageName="AllAccounts"
+                                   Count="{Binding TotalAccounts}"
+                                   Command="{Binding NavigateCommand}" CommandParameter="AllAccounts"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=AllAccounts, Mode=OneWay}" />
+                    <views:NavItem Label="{svc:Loc Nav.Favorites}" Glyph="&#xE734;" PageName="Favorites"
+                                   Command="{Binding NavigateCommand}" CommandParameter="Favorites"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=Favorites, Mode=OneWay}" />
+                    <views:NavItem Label="{svc:Loc Nav.SwitchAccount}" Glyph="&#xE8AB;" PageName="Switching"
+                                   Command="{Binding NavigateCommand}" CommandParameter="Switching"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=Switching, Mode=OneWay}" />
+                    <views:NavItem Label="{svc:Loc Nav.Activity}" Glyph="&#xE9D9;" PageName="Activity"
+                                   Command="{Binding NavigateCommand}" CommandParameter="Activity"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=Activity, Mode=OneWay}" />
+                    <views:NavItem Label="{svc:Loc Nav.Diagnostics}" Glyph="&#xE9D2;" PageName="Diagnostics"
+                                   Command="{Binding RunDiagnosticsCommand}"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=Diagnostics, Mode=OneWay}" />
+                    <views:NavItem Label="{svc:Loc Nav.Settings}" Glyph="&#xE713;" PageName="Settings"
+                                   Command="{Binding NavigateCommand}" CommandParameter="Settings"
+                                   IsSelected="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=Settings, Mode=OneWay}" />
+                </StackPanel>
+
+                <!-- steam connection pill -->
+                <Border Grid.Row="2" Style="{StaticResource PanelCard}" Margin="16,0,16,18" Padding="14,12">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                 Fill="{Binding SteamRunning, Converter={StaticResource VerifiedBrush}}" />
+                        <StackPanel Margin="11,0,0,0">
+                            <TextBlock Text="Steam" Style="{StaticResource Body}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBlock Text="{Binding SteamStateText}" Style="{StaticResource Muted}" FontSize="11" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ===================== content ===================== -->
+        <Grid Grid.Column="1" Background="{DynamicResource Bg}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- header -->
+            <Grid Grid.Row="0" Margin="30,26,30,16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H1}">
+                        <TextBlock.Text>
+                            <Binding Path="Page">
+                                <Binding.Converter>
+                                    <svc:PageTitleConverter />
+                                </Binding.Converter>
+                            </Binding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Text="{svc:Loc Accounts.Subtitle}" Style="{StaticResource Muted}" Margin="0,5,0,0" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button Style="{StaticResource GhostButton}" Padding="11,8"
+                            Command="{Binding ToggleThemeCommand}"
+                            ToolTip="{svc:Loc Settings.Theme}">
+                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE708;" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLightTheme}" Value="True">
+                                            <Setter Property="Text" Value="&#xE706;" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                    <Border Width="8" />
+                    <Button Style="{StaticResource GhostButton}" Padding="12,8"
+                            Command="{Binding RefreshCommand}" Content="{svc:Loc Common.Refresh}" />
+                    <Border Width="12" />
+                    <Border Style="{StaticResource PanelCard}" Padding="4">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="EN" GroupName="lang" Margin="2" Padding="12,6"
+                                         Command="{Binding SetLanguageCommand}" CommandParameter="en"
+                                         IsChecked="{Binding IsArabic, Mode=OneWay, Converter={StaticResource NotBool}}"
+                                         Style="{StaticResource LangToggle}" />
+                            <RadioButton Content="عربي" GroupName="lang" Margin="2" Padding="12,6"
+                                         Command="{Binding SetLanguageCommand}" CommandParameter="ar"
+                                         IsChecked="{Binding IsArabic, Mode=OneWay}"
+                                         Style="{StaticResource LangToggle}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Warning banners. Both live in row 1 inside a StackPanel so a
+                 second one cannot draw on top of the first: they were separate
+                 Grid.Row="1" children at one point, which overlapped whenever
+                 both conditions held at once. -->
+            <StackPanel Grid.Row="1">
+
+                <!-- Shown only when Steam's remembered-account list could not be
+                     read. Without it an unreadable list rendered as an empty one,
+                     which told the user they had no accounts. -->
+                <Border Margin="30,0,30,14" Padding="16,12" CornerRadius="10"
+                        Background="{DynamicResource WarningTint}"
+                        BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                        Visibility="{Binding HasAccountListError, Converter={StaticResource BoolVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" VerticalAlignment="Top" Margin="0,1,12,0"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                   Text="&#xE7BA;" Foreground="{DynamicResource Warning}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{svc:Loc Accounts.ListUnavailableTitle}" Style="{StaticResource Body}"
+                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding AccountListError}" Style="{StaticResource Muted}"
+                                       FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Shown when the background poll has stopped after a handled
+                     failure. Without it the window went on presenting an account
+                     as active, indefinitely, with nothing saying SAV had given up
+                     checking; the user's only warning having been one dialog,
+                     possibly minutes earlier. A stale truth shown as a current one
+                     is the same failure this project exists not to commit. -->
+                <Border Margin="30,0,30,14" Padding="16,12" CornerRadius="10"
+                        Background="{DynamicResource WarningTint}"
+                        BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                        Visibility="{Binding PollingStopped, Converter={StaticResource BoolVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" VerticalAlignment="Top" Margin="0,1,12,0"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                   Text="&#xE7BA;" Foreground="{DynamicResource Warning}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{svc:Loc Shell.PollingStoppedTitle}" Style="{StaticResource Body}"
+                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{svc:Loc Shell.PollingStoppedDetail}" Style="{StaticResource Muted}"
+                                       FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+            </StackPanel>
+
+            <!-- pages -->
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+            <Grid Margin="30,0,30,0">
+                <views:AllAccountsView Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=AllAccounts}" />
+                <views:AllAccountsView Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=Favorites}" />
+                <views:SwitchView DataContext="{Binding}"
+                                  Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=Switching}" />
+                <views:DiagnosticsView Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=Diagnostics}" />
+                <views:SettingsView Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=Settings}" />
+                <views:ActivityView Visibility="{Binding Page, Converter={StaticResource EqVis}, ConverterParameter=Activity}" />
+            </Grid>
+            </ScrollViewer>
+
+            <!-- security banner -->
+            <Border Grid.Row="3" Style="{StaticResource PanelCard}" Margin="30,14,30,22" Padding="20,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="40" Height="40" CornerRadius="11" Background="{DynamicResource AccentTint}"
+                            VerticalAlignment="Top">
+                        <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="17" Foreground="{DynamicResource Accent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="16,0,16,0">
+                        <TextBlock Text="{svc:Loc Security.Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        <TextBlock Text="{svc:Loc Security.Body}" Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <!-- The panel's own colour has to follow the state too. A
+                         green "safe" box saying "Locked to another Windows
+                         account" reads as reassurance at a glance, which is
+                         exactly the wrong impression: the words were right
+                         and the colour was still telling the old lie. -->
+                    <Border Grid.Column="2" CornerRadius="11"
+                            BorderThickness="1" Padding="14,10" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource SafeBg}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SafeEdge}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MetadataProtected}" Value="False">
+                                        <Setter Property="Background" Value="{DynamicResource WarningTint}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Warning}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <!-- Bound, not asserted. These two lines say what
+                                 the store actually managed to do: on a machine
+                                 where Windows protection is unavailable they
+                                 read "Limited protection" and say the names and
+                                 notes are stored as plain text. A footer that
+                                 claims encryption unconditionally is the exact
+                                 false claim CLAUDE.md forbids. -->
+                            <!-- The default Fill lives in the Style, NOT as an
+                                 attribute here. A local value outranks a style
+                                 trigger in WPF, so with Fill set inline the
+                                 trigger below silently did nothing and the dot
+                                 stayed green next to "Limited protection". -->
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MetadataProtected}" Value="False">
+                                                <Setter Property="Fill" Value="{DynamicResource Warning}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <!-- ToolTip carries the specific reason when there is
+                                 one. AccountStore.ProtectionProblem used to be set
+                                 by three paths and bound in no markup anywhere, so
+                                 the one place that said WHICH thing went wrong
+                                 reached nobody. -->
+                            <StackPanel Margin="10,0,0,0" MaxWidth="260"
+                                        ToolTip="{Binding ProtectionProblem}">
+                                <TextBlock Text="{Binding ProtectionBadge}"
+                                           FontSize="12" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Body}">
+                                            <Setter Property="Foreground" Value="{DynamicResource SafeText}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MetadataProtected}" Value="False">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding ProtectionDetail}" Style="{StaticResource Muted}"
+                                           FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+      </Grid>
+
+      <!-- ===================== lock overlay =====================
+           A privacy screen, not a security boundary. The text says so
+           plainly: SAV holds no credentials, so there is nothing here for a
+           lock to protect. It stops a shared screen showing the account list,
+           and that is all it claims. -->
+      <!-- Fully opaque on purpose. At 0.98 the account names behind it were
+           still legible, which defeats the only thing this screen is for. -->
+      <Border Background="{DynamicResource BgDeep}"
+              Visibility="{Binding IsLocked, Converter={StaticResource BoolVis}}">
+          <Border Style="{StaticResource PanelCard}" Padding="40" MaxWidth="520"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
+              <StackPanel>
+                  <Border Width="64" Height="64" CornerRadius="18" Background="{DynamicResource AccentTint}"
+                          HorizontalAlignment="Center">
+                      <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                 FontSize="28" Foreground="{DynamicResource Accent}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="{svc:Loc Lock.Title}" Style="{StaticResource H1}" FontSize="22"
+                             HorizontalAlignment="Center" Margin="0,20,0,0" />
+                  <TextBlock Text="{svc:Loc Lock.Body}" Style="{StaticResource Muted}"
+                             HorizontalAlignment="Center" Margin="0,8,0,0" TextWrapping="Wrap"
+                             TextAlignment="Center" />
+                  <TextBlock Text="{Binding LockMessage}" Style="{StaticResource Body}"
+                             Foreground="{DynamicResource Warning}" HorizontalAlignment="Center"
+                             Margin="0,14,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                             Visibility="{Binding LockMessage, Converter={StaticResource NullVis}}" />
+                  <Button Style="{StaticResource PrimaryButton}" Margin="0,22,0,0" Padding="28,11"
+                          HorizontalAlignment="Center" Content="{svc:Loc Lock.Unlock}"
+                          Command="{Binding UnlockCommand}" />
+                  <TextBlock Text="{svc:Loc Lock.Hint}" Style="{StaticResource Muted}" FontSize="11"
+                             HorizontalAlignment="Center" Margin="0,22,0,0" TextWrapping="Wrap"
+                             TextAlignment="Center" MaxWidth="420" />
+              </StackPanel>
+          </Border>
+      </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,103 @@
+<Window x:Class="SAV.Desktop.Views.EditAccountWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="clr-namespace:SAV.Desktop.Services"
+        Title="{svc:Loc Edit.Title}" Height="690" Width="560"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource BgDeep}"
+        FlowDirection="{Binding IsArabic, Converter={StaticResource Flow}}">
+
+    <Border Style="{StaticResource PanelCard}" Margin="18" Padding="24">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0">
+                <TextBlock Text="{svc:Loc Edit.Title}" Style="{StaticResource H1}" FontSize="20" />
+                <TextBlock x:Name="SubjectLine" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Margin="0,20,0,0">
+
+                <TextBlock Text="{svc:Loc Edit.Alias}" Style="{StaticResource Label}" />
+                <TextBox x:Name="AliasBox" Style="{StaticResource FormBox}" Margin="0,6,0,2" MaxLength="80" />
+                <TextBlock Text="{svc:Loc Edit.AliasHint}" Style="{StaticResource Muted}"
+                           FontSize="12" Margin="0,0,0,14" />
+
+                <TextBlock Text="{svc:Loc Edit.Group}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="GroupBox" Style="{StaticResource EditableFilter}" Margin="0,6,0,2"
+                          MaxDropDownHeight="180" HorizontalAlignment="Stretch" />
+                <TextBlock Text="{svc:Loc Edit.GroupHint}" Style="{StaticResource Muted}"
+                           FontSize="12" Margin="0,0,0,14" />
+
+                <TextBlock Text="{svc:Loc Edit.Color}" Style="{StaticResource Label}" />
+                <ItemsControl x:Name="Swatches" Margin="0,8,0,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton GroupName="swatch" Margin="0,0,8,8"
+                                         IsChecked="{Binding Chosen, Mode=TwoWay}"
+                                         ToolTip="{Binding Name}">
+                                <RadioButton.Template>
+                                    <ControlTemplate TargetType="RadioButton">
+                                        <Border Width="34" Height="34" CornerRadius="9"
+                                                Background="{Binding Brush}"
+                                                BorderThickness="3">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <!-- The default lives here, not as an
+                                                         attribute: a local value on the element
+                                                         outranks a Style trigger, so setting
+                                                         BorderBrush directly meant the selected
+                                                         ring could never appear. -->
+                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger
+                                                            Binding="{Binding IsChecked,
+                                                                      RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                                            Value="True">
+                                                            <Setter Property="BorderBrush"
+                                                                    Value="{DynamicResource Text}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                    </ControlTemplate>
+                                </RadioButton.Template>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{svc:Loc Edit.Notes}" Style="{StaticResource Label}" />
+                <TextBox x:Name="NotesBox" Style="{StaticResource FormBox}" Margin="0,6,0,2" Height="96" MaxLength="2000"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" />
+                <TextBlock Text="{svc:Loc Edit.NotesHint}" Style="{StaticResource Muted}"
+                           FontSize="12" TextWrapping="Wrap" />
+
+                <TextBlock x:Name="ErrorLine" Foreground="#F0574B" TextWrapping="Wrap"
+                           Margin="0,14,0,0" Visibility="Collapsed" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
+                        Margin="0,18,0,0">
+                <Button x:Name="ArchiveButton" Content="{svc:Loc Edit.Archive}"
+                        Style="{StaticResource GhostButton}"
+                        Click="OnArchive" Margin="0,0,10,0" Padding="16,8" />
+                <Button Content="{svc:Loc Edit.Cancel}" Click="OnCancel"
+                        Style="{StaticResource GhostButton}"
+                        Margin="0,0,10,0" Padding="16,8" />
+                <Button Content="{svc:Loc Edit.Save}" Click="OnSave"
+                        Style="{StaticResource PrimaryButton}" Padding="18,8" IsDefault="True" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The recovery acceptance grid. Not in SteamAccountVault.slnx on purpose: it
+    is a gate run by tools\build.ps1 grid, not part of the ordinary build, and
+    768 rows of real SQLite files take minutes.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>recovery-grid</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/SAV.Core/SAV.Core.csproj" />
+    <ProjectReference Include="../../src/SAV.Recovery/SAV.Recovery.csproj" />
+    <ProjectReference Include="../../src/SAV.Infrastructure/SAV.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

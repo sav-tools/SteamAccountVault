@@ -1,0 +1,23 @@
+# never commit real account data or local state
+evidence/*-unmasked*
+*.unmasked.*
+backups/
+# build output
+bin/
+obj/
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+*.user
+publish/
+release/
+
+# downloaded third-party toolchain (NSIS); not ours to commit
+.tools/
+__pycache__/
+installer/uninstall-files.nsh
+installer/rollback-prune.nsh
+
+# E2E update test report (tools/E2E-Update.ps1)
+e2e-update-result.txt

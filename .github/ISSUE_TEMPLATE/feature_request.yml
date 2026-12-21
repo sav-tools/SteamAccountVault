@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        SAV will never ask for, store or transmit Steam passwords, Guard codes or tokens,
+        and never bypasses Steam's own sign-in. Requests that need any of that cannot be accepted.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like SAV to do?

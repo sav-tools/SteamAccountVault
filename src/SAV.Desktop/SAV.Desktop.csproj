@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SAV.Desktop</RootNamespace>
+    <AssemblyName>SteamAccountVault</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/sav.ico</ApplicationIcon>
+    <!-- Designer-generated code trips several analyzers; keep warnings as errors
+         for our own code but allow the XAML codegen through. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- So the desktop test project can drive the five-second poll directly.
+         The timer needs a running message pump, which no test has, so without
+         this the polling path has nothing watching it at all, and that path
+         is where two of this layer's defects lived. -->
+    <InternalsVisibleTo Include="SAV.DesktopTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets/sav.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SAV.Core/SAV.Core.csproj" />
+    <ProjectReference Include="../SAV.Steam/SAV.Steam.csproj" />
+    <ProjectReference Include="../SAV.Infrastructure/SAV.Infrastructure.csproj" />
+    <ProjectReference Include="../SAV.Diagnostics/SAV.Diagnostics.csproj" />
+    <ProjectReference Include="../SAV.Localization/SAV.Localization.csproj" />
+    <ProjectReference Include="../SAV.Recovery/SAV.Recovery.csproj" />
+    <ProjectReference Include="../SAV.Security/SAV.Security.csproj" />
+    <ProjectReference Include="../SAV.Updates/SAV.Updates.csproj" />
+  </ItemGroup>
+</Project>

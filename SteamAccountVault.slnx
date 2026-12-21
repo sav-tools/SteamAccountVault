@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SAV.Core/SAV.Core.csproj" />
+    <Project Path="src/SAV.Steam/SAV.Steam.csproj" />
+    <Project Path="src/SAV.Diagnostics/SAV.Diagnostics.csproj" />
+    <Project Path="src/SAV.Infrastructure/SAV.Infrastructure.csproj" />
+    <Project Path="src/SAV.Localization/SAV.Localization.csproj" />
+    <Project Path="src/SAV.Recovery/SAV.Recovery.csproj" />
+    <Project Path="src/SAV.Security/SAV.Security.csproj" />
+    <Project Path="src/SAV.Updates/SAV.Updates.csproj" />
+    <Project Path="src/SAV.Desktop/SAV.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SAV.ReleaseSigner/SAV.ReleaseSigner.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SAV.UnitTests/SAV.UnitTests.csproj" />
+    <Project Path="tests/SAV.DesktopTests/SAV.DesktopTests.csproj" />
+    <Project Path="tests/SAV.IntegrationTests/SAV.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

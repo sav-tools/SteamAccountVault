@@ -1,0 +1,43 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>1.0.3</Version>
+    <Company>sav-tools</Company>
+    <Authors>sav-tools</Authors>
+    <Copyright>Copyright (c) 2026 sav-tools</Copyright>
+
+    <!-- Pin the full transitive graph to packages.lock.json, so a restore
+         cannot quietly pull a different version of a transitive dependency
+         than the one that was reviewed and vulnerability-checked. This is how
+         the high-severity transitive SQLite advisory stays pinned down rather
+         than being re-resolved on someone else's machine. Build with
+         -p:RestoreLockedMode=true to make a drifted lock file an error instead
+         of an update. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <!-- Restore for win-x64 always, not only when publishing. Without this,
+         `publish -r win-x64` wrote a "net10.0/win-x64" section into every
+         lock file and the locked-mode restore behind `build.ps1 test` then
+         refused those files (NU1004), so the tree as committed after the
+         1.0.0 package build could not run its own test suite. With the RID
+         declared here, restore and publish agree on one lock-file shape.
+         RuntimeIdentifiers (plural) affects restore only; build output is
+         unchanged, and publish already passes -r win-x64. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <!-- An isolated TEST identity for end-to-end update tests: its own data
+       folder, mutex and registry keys (see SAV.Diagnostics.AppIdentity), and
+       a throwaway test signing key generated outside the repository. Never
+       set for a release; tools\package.ps1 refuses such a build. -->
+  <PropertyGroup Condition="'$(SavTestIdentity)' == 'true'">
+    <DefineConstants>$(DefineConstants);SAV_TEST_IDENTITY</DefineConstants>
+    <!-- Visible in the executable's file properties, and checked by the packager. -->
+    <Product>SAV UPDATE TEST BUILD - NOT FOR RELEASE</Product>
+  </PropertyGroup>
+</Project>

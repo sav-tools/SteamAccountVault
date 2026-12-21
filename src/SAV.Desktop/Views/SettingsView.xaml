@@ -1,0 +1,238 @@
+﻿<UserControl x:Class="SAV.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:SAV.Desktop.Services">
+    <StackPanel>
+        <Border Style="{StaticResource PanelCard}" Padding="22">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Settings.Language}" Style="{StaticResource H2}" FontSize="15" />
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <Button Style="{StaticResource GhostButton}" Content="English"
+                            Command="{Binding SetLanguageCommand}" CommandParameter="en" />
+                    <Button Style="{StaticResource GhostButton}" Content="العربية" Margin="10,0,0,0"
+                            Command="{Binding SetLanguageCommand}" CommandParameter="ar" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Muted}" Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="{svc:Loc Settings.LanguageHint}" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource PanelCard}" Padding="22" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Settings.Theme}" Style="{StaticResource H2}" FontSize="15" />
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <Button Style="{StaticResource GhostButton}" Content="{svc:Loc Settings.ThemeDark}"
+                            Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+                    <Button Style="{StaticResource GhostButton}" Content="{svc:Loc Settings.ThemeLight}"
+                            Margin="10,0,0,0"
+                            Command="{Binding SetThemeCommand}" CommandParameter="light" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!--
+            The same StorageMessage channel the account list shows, repeated
+            here because it is the ONLY way the re-key below can speak at all.
+
+            "Start again on this machine" is deliberately two presses: the
+            first writes Rekey.Confirm ("press again to go ahead"), the
+            second does the destructive work, and afterwards Rekey.Done names
+            the backup file. All three go to StorageMessage, bound
+            in AllAccountsView.xaml and nowhere else, while the button lives
+            here and the command never changes Page. So on this page the
+            confirmation, the result and the backup path were all invisible,
+            and the safeguard degenerated into "double-click and your names,
+            groups and notes are replaced". An independent review found it;
+            no test could, because MarkupBindingTests only asked about
+            ShellWindow.xaml and AllAccountsView.xaml.
+        -->
+        <Border Margin="0,0,0,14" Padding="14,10" CornerRadius="10"
+                Background="{DynamicResource WarningTint}"
+                BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                Visibility="{Binding StorageMessage, Converter={StaticResource NullVis}}">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Margin="0,0,10,0"
+                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           Foreground="{DynamicResource Warning}" FontSize="15"
+                           VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                        Command="{Binding DismissStorageMessageCommand}"
+                        Content="{svc:Loc Common.Dismiss}" Margin="10,0,0,0" />
+                <TextBlock Text="{Binding StorageMessage}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Appears only when this database's private details really were
+             encrypted by another Windows account. It is destructive, so it
+             must not sit on screen as a general-purpose button: the state it
+             repairs is the one state in which it is not a mistake. -->
+        <Border Style="{StaticResource PanelCard}" Padding="22" Margin="0,16,0,0"
+                BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                Visibility="{Binding KeyBelongsToAnotherUser,
+                             Converter={StaticResource BoolVis}}">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Rekey.Title}" Style="{StaticResource H2}" FontSize="15" />
+                <TextBlock Text="{svc:Loc Rekey.Explain}" Style="{StaticResource Muted}"
+                           Margin="0,8,0,0" TextWrapping="Wrap" />
+                <Button Style="{StaticResource GhostButton}" Margin="0,14,0,0"
+                        HorizontalAlignment="Left"
+                        Content="{svc:Loc Rekey.Button}"
+                        Command="{Binding StartAgainOnThisMachineCommand}" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelCard}" Padding="22" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Lock.Lock}" Style="{StaticResource H2}" FontSize="15" />
+                <TextBlock Text="{svc:Loc Lock.Hint}" Style="{StaticResource Muted}" Margin="0,8,0,0"
+                           TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <Button Style="{StaticResource GhostButton}" Content="{svc:Loc Lock.Lock}"
+                            Command="{Binding LockCommand}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0"
+                            Command="{Binding ToggleWindowsHelloCommand}"
+                            IsEnabled="{Binding HelloAvailable}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{svc:Loc Lock.UseHello}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="{svc:Loc Lock.HelloUnavailable}" Style="{StaticResource Muted}"
+                               VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11"
+                               Visibility="{Binding HelloAvailable, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!--
+            Updates (1.0.3). Every control here is bound to UpdateViewModel,
+            which decides what may be pressed; the markup only shows it. Two
+            presses separate a download from an install: "Download and
+            install" fetches and verifies, "Install now" then shows exactly
+            what will happen, and only "Close SAV and install" hands over.
+        -->
+        <Border x:Name="UpdateCard" Style="{StaticResource PanelCard}" Padding="22" Margin="0,16,0,0"
+                DataContext="{Binding Updates}"
+                Visibility="{Binding Converter={StaticResource NullVis}}"
+                AutomationProperties.Name="{svc:Loc Update.Title}">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Update.Title}" Style="{StaticResource H2}" FontSize="15" />
+
+                <!-- the previous run's update, said once -->
+                <Border Margin="0,12,0,0" Padding="12,8" CornerRadius="8" BorderThickness="1"
+                        Visibility="{Binding OutcomeText, Converter={StaticResource NullVis}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource WarningTint}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Warning}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding OutcomeIsGood}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SuccessTint}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Success}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="10,0,0,0"
+                                Content="{svc:Loc Common.Dismiss}" Command="{Binding DismissOutcomeCommand}" />
+                        <TextBlock x:Name="UpdateOutcome" Text="{Binding OutcomeText}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Text="{Binding InstalledText}" Style="{StaticResource Body}" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+
+                <TextBlock x:Name="UpdateStatus" Text="{Binding StatusText}" Style="{StaticResource Body}"
+                           FontWeight="SemiBold" Margin="0,14,0,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding RejectionText}" Style="{StaticResource Muted}" Margin="0,4,0,0"
+                           FlowDirection="LeftToRight" HorizontalAlignment="Left"
+                           Visibility="{Binding RejectionText, Converter={StaticResource NullVis}}" />
+                <TextBlock Text="{Binding HistoryText}" Style="{StaticResource Body}" Margin="0,6,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HistoryText, Converter={StaticResource NullVis}}" />
+                <TextBlock Text="{Binding SizeText}" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                           Visibility="{Binding SizeText, Converter={StaticResource NullVis}}" />
+
+                <!-- download progress -->
+                <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BoolVis}}">
+                    <Border Height="8" CornerRadius="4" Background="{DynamicResource Track}">
+                        <Border HorizontalAlignment="Left" CornerRadius="4" Background="{DynamicResource AccentGradient}">
+                            <Border.Width>
+                                <MultiBinding>
+                                    <MultiBinding.Converter>
+                                        <svc:ProgressWidthConverter />
+                                    </MultiBinding.Converter>
+                                    <Binding Path="ProgressPercent" />
+                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Border}" />
+                                </MultiBinding>
+                            </Border.Width>
+                        </Border>
+                    </Border>
+                    <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- signed release notes, plain text only -->
+                <StackPanel Margin="0,12,0,0" Visibility="{Binding NotesText, Converter={StaticResource NullVis}}">
+                    <TextBlock Text="{svc:Loc Update.Notes}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                    <Border Margin="0,6,0,0" Padding="12,10" CornerRadius="8" Background="{DynamicResource NeutralTint}"
+                            MaxHeight="160">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True">
+                            <TextBlock Text="{Binding NotesText}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" />
+                        </ScrollViewer>
+                    </Border>
+                </StackPanel>
+
+                <WrapPanel Margin="0,14,0,0">
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.Check}" Command="{Binding CheckCommand}"
+                            Visibility="{Binding CanCheckNow, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource PrimaryButton}" Margin="0,0,10,8"
+                            Content="{Binding DownloadLabel}" Command="{Binding DownloadCommand}"
+                            Visibility="{Binding CanDownload, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource PrimaryButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.Install}" Command="{Binding InstallCommand}"
+                            Visibility="{Binding CanInstall, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource PrimaryButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.ConfirmInstall}" Command="{Binding ConfirmInstallCommand}"
+                            Visibility="{Binding ShowConfirm, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.Retry}" Command="{Binding RetryCommand}"
+                            Visibility="{Binding CanRetry, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.Cancel}" Command="{Binding CancelCommand}"
+                            Visibility="{Binding CanCancel, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.Later}" Command="{Binding LaterCommand}"
+                            Visibility="{Binding CanLater, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.ShowFile}" Command="{Binding ShowFileCommand}"
+                            Visibility="{Binding CanShowFile, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,8"
+                            Content="{svc:Loc Update.ReleasePage}" Command="{Binding OpenReleasePageCommand}"
+                            Visibility="{Binding CanOpenPage, Converter={StaticResource BoolVis}}" />
+                </WrapPanel>
+
+                <CheckBox Margin="0,10,0,0" IsChecked="{Binding CheckDaily}" Foreground="{DynamicResource Text}"
+                          Content="{svc:Loc Update.Daily}" />
+                <TextBlock Text="{svc:Loc Update.DailyHint}" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{svc:Loc Update.Trust}" Style="{StaticResource Muted}" Margin="0,6,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelCard}" Padding="22" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="{svc:Loc Diag.SteamPath}" Style="{StaticResource H2}" FontSize="15" />
+                <TextBlock Text="{Binding SteamPath}" Style="{StaticResource Muted}" Margin="0,8,0,0"
+                           FlowDirection="LeftToRight" />
+                <TextBlock Text="{svc:Loc Diag.ClientBuild}" Style="{StaticResource H2}" FontSize="15" Margin="0,18,0,0" />
+                <TextBlock Text="{Binding ClientBuild}" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

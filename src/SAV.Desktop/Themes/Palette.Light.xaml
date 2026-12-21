@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light palette. Same keys as Palette.Dark.xaml, in the same order, so the
+         two can be swapped at runtime without a missing-key exception.
+
+         Not a naive inversion: the accent is darkened so it still passes contrast
+         against a near-white surface, and the status colours are deepened for the
+         same reason. Tints become pale washes rather than dark fills. -->
+
+    <SolidColorBrush x:Key="BgDeep"     Color="#EDF1F7" />
+    <SolidColorBrush x:Key="Bg"         Color="#F5F7FB" />
+    <SolidColorBrush x:Key="Sidebar"    Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Panel"      Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PopupBg"    Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Card"       Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardHover"  Color="#EEF3FA" />
+    <SolidColorBrush x:Key="Border"     Color="#D4DEEC" />
+    <SolidColorBrush x:Key="BorderSoft" Color="#E2E9F3" />
+
+    <!-- darkened so white text on it, and it on white, both stay legible -->
+    <SolidColorBrush x:Key="Accent"     Color="#1668C4" />
+    <SolidColorBrush x:Key="AccentDeep" Color="#0F4E99" />
+    <SolidColorBrush x:Key="AccentGlow" Color="#2E8AE0" />
+
+    <SolidColorBrush x:Key="Success"    Color="#15803D" />
+    <SolidColorBrush x:Key="Warning"    Color="#9A6400" />
+    <SolidColorBrush x:Key="Danger"     Color="#C0272D" />
+
+    <SolidColorBrush x:Key="Text"       Color="#10192B" />
+    <SolidColorBrush x:Key="TextMuted"  Color="#5A6B85" />
+    <SolidColorBrush x:Key="TextFaint"  Color="#8094AE" />
+
+    <SolidColorBrush x:Key="AccentTint"  Color="#E3EEFB" />
+    <SolidColorBrush x:Key="SuccessTint" Color="#E3F4E9" />
+    <SolidColorBrush x:Key="WarningTint" Color="#FBF0DC" />
+    <SolidColorBrush x:Key="NeutralTint" Color="#ECEFF5" />
+    <SolidColorBrush x:Key="DangerTint"  Color="#FCEAEB" />
+    <SolidColorBrush x:Key="DangerText"  Color="#A81F25" />
+    <SolidColorBrush x:Key="DangerEdge"  Color="#F0C3C5" />
+    <SolidColorBrush x:Key="Chip"        Color="#EEF2F8" />
+    <SolidColorBrush x:Key="ChipStrong"  Color="#E2E9F3" />
+    <SolidColorBrush x:Key="NavHover"    Color="#EEF3FA" />
+    <SolidColorBrush x:Key="NavSelected" Color="#E3EEFB" />
+    <SolidColorBrush x:Key="ActiveCard"  Color="#EAF7EF" />
+    <SolidColorBrush x:Key="ActiveChip"  Color="#DCF0E3" />
+    <SolidColorBrush x:Key="TargetCard"  Color="#E9F2FD" />
+    <SolidColorBrush x:Key="TargetChip"  Color="#D5E6F9" />
+    <SolidColorBrush x:Key="Track"       Color="#E2E9F3" />
+    <SolidColorBrush x:Key="Thumb"       Color="#B6C4D6" />
+    <SolidColorBrush x:Key="StepIdle"    Color="#B6C4D6" />
+    <SolidColorBrush x:Key="CodeBg"      Color="#F2F5FA" />
+    <SolidColorBrush x:Key="SafeBg"      Color="#E7F5EC" />
+    <SolidColorBrush x:Key="SafeEdge"    Color="#BFE0CB" />
+    <SolidColorBrush x:Key="SafeText"    Color="#166534" />
+
+    <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2E8AE0" Offset="0" />
+        <GradientStop Color="#0F4E99" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#E6EFFA" Offset="0" />
+        <GradientStop Color="#F6F9FD" Offset="1" />
+    </LinearGradientBrush>
+
+</ResourceDictionary>

@@ -1,0 +1,47 @@
+# Build and test only. This workflow publishes nothing, creates no release,
+# uses no secrets, and can only read the repository.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Identifier guard
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File prototype/Check-NoIdentifiers.ps1
+
+      - name: Build and test (locked restore)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 test
+
+      - name: PowerShell reference suite
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File prototype/Run-Tests.ps1
+
+      - name: Vulnerable packages
+        shell: pwsh
+        run: |
+          $out = dotnet list SteamAccountVault.slnx package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Output $out
+          if ($out -match 'has the following vulnerable packages') { exit 1 }

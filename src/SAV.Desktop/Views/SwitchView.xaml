@@ -1,0 +1,246 @@
+<UserControl x:Class="SAV.Desktop.Views.SwitchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:SAV.Desktop.Services"
+             xmlns:vm="clr-namespace:SAV.Desktop.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}" mc:Ignorable="d">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" MinWidth="300" MaxWidth="360" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== main switching panel ===================== -->
+        <Border Grid.Column="0" Style="{StaticResource PanelCard}" Padding="24" Margin="0,0,16,0"
+                VerticalAlignment="Top" DataContext="{Binding Switching}">
+            <StackPanel>
+
+                <!-- from -> to -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource PanelCard}" Background="{DynamicResource Card}"
+                            Padding="18">
+                        <StackPanel>
+                            <Border CornerRadius="7" Background="{DynamicResource ChipStrong}" Padding="9,3" HorizontalAlignment="Left">
+                                <TextBlock Text="{svc:Loc Switch.Current}" FontSize="11"
+                                           FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextMuted}" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                                <Border Width="54" Height="54" CornerRadius="15"
+                                        Background="{Binding Current.AvatarColor, Converter={StaticResource HexBrush}}">
+                                    <TextBlock Text="{Binding Current.Initials, FallbackValue='—'}" Foreground="White"
+                                               FontSize="19" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Current.DisplayName, FallbackValue='—'}"
+                                               Style="{StaticResource H2}" />
+                                    <TextBlock Text="{Binding Current.HandleDisplay, FallbackValue=''}"
+                                               Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                                    <Border CornerRadius="6" Background="{DynamicResource ActiveChip}" Padding="8,2" Margin="0,7,0,0"
+                                            HorizontalAlignment="Left">
+                                        <TextBlock Text="{svc:Loc Switch.ActiveNow}" FontSize="11"
+                                                   FontFamily="{StaticResource UiFont}"
+                                                   Foreground="{DynamicResource Success}" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Grid.Column="1" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="25" Foreground="{DynamicResource Accent}" Margin="18,0"
+                               VerticalAlignment="Center" />
+
+                    <Border Grid.Column="2" Style="{StaticResource PanelCard}" Padding="18"
+                            Background="{DynamicResource TargetCard}" BorderBrush="{DynamicResource Accent}">
+                        <StackPanel>
+                            <Border CornerRadius="7" Background="{DynamicResource TargetChip}" Padding="9,3" HorizontalAlignment="Left">
+                                <TextBlock Text="{svc:Loc Switch.Target}" FontSize="11"
+                                           FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource AccentGlow}" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                                <Border Width="54" Height="54" CornerRadius="15"
+                                        Background="{Binding Target.AvatarColor, Converter={StaticResource HexBrush}}">
+                                    <TextBlock Text="{Binding Target.Initials, FallbackValue='—'}" Foreground="White"
+                                               FontSize="19" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Target.DisplayName, FallbackValue='—'}"
+                                               Style="{StaticResource H2}" />
+                                    <TextBlock Text="{Binding Target.HandleDisplay, FallbackValue=''}"
+                                               Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                                    <Border CornerRadius="6" Background="{DynamicResource TargetChip}" Padding="8,2" Margin="0,7,0,0"
+                                            HorizontalAlignment="Left">
+                                        <TextBlock Text="{svc:Loc Switch.ReadyToSwitch}" FontSize="11"
+                                                   FontFamily="{StaticResource UiFont}"
+                                                   Foreground="{DynamicResource AccentGlow}" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- progress -->
+                <Border Style="{StaticResource PanelCard}" Background="{DynamicResource Card}" Padding="20"
+                        Margin="0,18,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="{svc:Loc Switch.InProgress}" Style="{StaticResource H2}"
+                                           Visibility="{Binding IsRunning, Converter={StaticResource BoolVis}}" />
+                                <TextBlock Text="{Binding ResultMessage}" Style="{StaticResource Body}"
+                                           TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"
+                                           Foreground="{Binding ResultIsVerified, Converter={StaticResource VerifiedBrush}}"
+                                           Visibility="{Binding HasResult, Converter={StaticResource BoolVis}}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <Run Text="{svc:Loc Switch.Estimated}" /><Run Text="   " /><Run
+                                    Text="{Binding ElapsedText, Mode=OneWay}" />
+                            </TextBlock>
+                        </Grid>
+
+                        <Border Height="8" CornerRadius="4" Background="{DynamicResource Track}" Margin="0,14,0,0">
+                            <Border HorizontalAlignment="Left" CornerRadius="4"
+                                    Background="{DynamicResource AccentGradient}">
+                                <Border.Width>
+                                    <MultiBinding>
+                                        <MultiBinding.Converter>
+                                            <svc:ProgressWidthConverter />
+                                        </MultiBinding.Converter>
+                                        <Binding Path="Progress" />
+                                        <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Border}" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
+                        </Border>
+
+                        <!-- steps -->
+                        <ItemsControl ItemsSource="{Binding Steps}" Margin="0,18,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SwitchStepViewModel}">
+                                    <Grid Margin="0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Width="26" Height="26" CornerRadius="13"
+                                                BorderThickness="2"
+                                                BorderBrush="{Binding State, Converter={StaticResource StepBrush}}"
+                                                Background="Transparent">
+                                            <TextBlock Text="{Binding State, Converter={StaticResource StepGlyph}}"
+                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
+                                                       Foreground="{Binding State, Converter={StaticResource StepBrush}}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Body}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}"
+                                                       FontSize="11.5" Margin="0,2,0,0" />
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2" CornerRadius="7" Padding="10,4" VerticalAlignment="Center"
+                                                Background="{DynamicResource Chip}">
+                                            <TextBlock Text="{Binding StateText}" FontSize="11.5"
+                                                       FontFamily="{StaticResource UiFont}"
+                                                       Foreground="{Binding State, Converter={StaticResource StepBrush}}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- actions -->
+                <UniformGrid Columns="3" Margin="0,18,0,0">
+                    <Button Style="{StaticResource DangerButton}" Margin="0,0,7,0"
+                            Content="{svc:Loc Switch.Cancel}"
+                            IsEnabled="{Binding CanCancel}" Command="{Binding CancelCommand}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="7,0"
+                            Content="{svc:Loc Switch.Retry}"
+                            IsEnabled="{Binding IsRunning, Converter={StaticResource NotBool}}"
+                            Command="{Binding DataContext.SwitchToCommand,
+                                      RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding Target}" />
+                    <Button Style="{StaticResource PrimaryButton}" Margin="7,0,0,0"
+                            Content="{svc:Loc Accounts.OpenSteam}" Command="{Binding OpenSteamCommand}" />
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===================== right rail ===================== -->
+        <StackPanel Grid.Column="1">
+            <Border Style="{StaticResource PanelCard}" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="{svc:Loc Switch.Recent}" Style="{StaticResource H2}" FontSize="14" />
+                    <ItemsControl ItemsSource="{Binding Switching.History}" Margin="0,12,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SwitchHistoryEntry}">
+                                <Grid Margin="0,6">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" FontSize="12.5">
+                                            <Run Text="{Binding From, Mode=OneWay}" />
+                                            <Run Text="→" Foreground="{DynamicResource Accent}" />
+                                            <Run Text="{Binding To, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding When}" Style="{StaticResource Muted}"
+                                                   FontSize="11" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                               Text="&#xE73E;"
+                                               Foreground="{Binding Verified, Converter={StaticResource VerifiedBrush}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{svc:Loc Switch.NoHistory}" Style="{StaticResource Muted}" Margin="0,8,0,0"
+                               Visibility="{Binding Switching.History.Count, Converter={StaticResource EqVis}, ConverterParameter=0}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource PanelCard}" Padding="18" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="{svc:Loc Diag.Title}" Style="{StaticResource H2}" FontSize="14" />
+                    <Grid Margin="0,12,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{svc:Loc Diag.SteamState}" Style="{StaticResource Muted}" Margin="0,5" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SteamStateText}" Style="{StaticResource Body}" FontSize="12" Margin="0,5" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{svc:Loc Diag.ClientBuild}" Style="{StaticResource Muted}" Margin="0,5" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ClientBuild}" Style="{StaticResource Body}" FontSize="12" Margin="0,5" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{svc:Loc Diag.Storage}" Style="{StaticResource Muted}" Margin="0,5" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StorageHealth}" Style="{StaticResource Body}" FontSize="12" Margin="0,5" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{svc:Loc Diag.LastCheck}" Style="{StaticResource Muted}" Margin="0,5" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LastCheck}" Style="{StaticResource Body}" FontSize="12" Margin="0,5" />
+                    </Grid>
+                    <Button Style="{StaticResource GhostButton}" Margin="0,14,0,0" HorizontalAlignment="Stretch"
+                            Content="{svc:Loc Diag.RunFull}" Command="{Binding RunDiagnosticsCommand}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

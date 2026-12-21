@@ -1,0 +1,27 @@
+<Application x:Class="SAV.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:SAV.Desktop.Services"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Palette.Dark.xaml" />
+                <ResourceDictionary Source="Themes/Theme.xaml" />
+                <ResourceDictionary Source="Themes/Generic.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <svc:BoolToVisibility x:Key="BoolVis" />
+            <svc:HexToBrush x:Key="HexBrush" />
+            <svc:EqualsConverter x:Key="Eq" />
+            <svc:EqualsToVisibility x:Key="EqVis" />
+            <svc:NullToVisibility x:Key="NullVis" />
+            <svc:VerifiedToBrush x:Key="VerifiedBrush" />
+            <svc:FlowDirectionConverter x:Key="Flow" />
+            <svc:NotBoolConverter x:Key="NotBool" />
+            <svc:PageTitleConverter x:Key="PageTitle" />
+            <svc:StepGlyphConverter x:Key="StepGlyph" />
+            <svc:StepBrushConverter x:Key="StepBrush" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in SAV does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste account names, SteamIDs, persona names, or files from your Steam folder.**
+        SAV's diagnostic report (Diagnostics page, Export report) is already sanitised; you may attach that instead.
+        Security problems go through the Security tab, not here.
+  - type: input
+    id: version
+    attributes:
+      label: SAV version
+      description: Shown in Settings and at the bottom of the sidebar.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Installed or portable?
+      options: [Installed, Portable]
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This report contains no account names, SteamIDs or Steam files.
+          required: true

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Matches SAV.Desktop exactly. A narrower TFM cannot reference it, and
+         a wider one would pull WPF into the main unit project, which swaps the
+         implicit-usings set and breaks System.IO across every existing test. -->
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>SAV.DesktopTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- NOT <UseWPF>true</UseWPF>. That sets WPF's own implicit usings, under
+         which `Path` resolves to System.Windows.Shapes.Path and every
+         System.IO call in a shared test file stops compiling. A bare
+         FrameworkReference gives the assemblies without the usings. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/SAV.Desktop/SAV.Desktop.csproj" />
+    <ProjectReference Include="../../src/SAV.Core/SAV.Core.csproj" />
+    <ProjectReference Include="../../src/SAV.Steam/SAV.Steam.csproj" />
+    <ProjectReference Include="../../src/SAV.Infrastructure/SAV.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/SAV.Localization/SAV.Localization.csproj" />
+  </ItemGroup>
+</Project>

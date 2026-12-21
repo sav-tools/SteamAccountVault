@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SAV.Infrastructure</RootNamespace>
+    <!-- Declared, not suppressed. ProtectedData is Windows-only, so CA1416
+         fires on every call and TreatWarningsAsErrors makes that a build
+         error. Stating the platform is the truthful fix; NoWarn would hide a
+         real portability fact about this assembly. -->
+    <SupportedOSPlatform>windows</SupportedOSPlatform>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <!-- Windows DPAPI. Not in the base library on .NET; this package is the
+         supported way to reach it. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SAV.Core/SAV.Core.csproj" />
+    <ProjectReference Include="../SAV.Recovery/SAV.Recovery.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- So a test can call ScrubFreeSpace on an open store. The scrub's
+         failure path cannot be reached from outside: an external lock stops
+         the migration's transaction committing, so the scrub never runs at
+         all, and writing the owed-note by hand left the half that RECORDS
+         the failure unpinned (removing that line kept the suite green). -->
+    <InternalsVisibleTo Include="SAV.UnitTests" />
+  </ItemGroup>
+
+</Project>
