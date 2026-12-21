@@ -43,13 +43,12 @@
 - الكتابة في <span dir="ltr">`config.vdf`</span>، أو تعطيل <span dir="ltr">Steam Guard</span>؛
 - إرسال بيانات الحسابات أو جمع بيانات التتبّع والتحليلات. يتصل البرنامج بخدمة الإصدارات للتحقق من التحديثات عند طلبك، أو وفق الإعداد الاختياري.
 
-عند تبديل الحساب، يغيّر البرنامج **قيمتين فقط في سجل ويندوز** ضمن المفتاح الآتي:
+عند تبديل الحساب، يغيّر البرنامج **قيمتين فقط في سجل ويندوز**، وكلتاهما ضمن المفتاح <span dir="ltr">`HKCU\Software\Valve\Steam`</span>:
 
-- <span dir="ltr">`HKCU\Software\Valve\Steam`</span>
-- <span dir="ltr">`HKCU\Software\Valve\Steam\AutoLoginUser`</span> — اسم الحساب المطلوب.
-- <span dir="ltr">`RememberPassword`</span> — خيار تذكّر تسجيل الدخول.
+- <span dir="ltr">`AutoLoginUser`</span> — اسم الحساب الذي اخترته. وهو اسم مستخدم، وليس كلمة مرور.
+- <span dir="ltr">`RememberPassword`</span> — تُضبط على <span dir="ltr">1</span>. وهي خيار تشغيل أو إيقاف يتيح لعميل <span dir="ltr">Steam</span> استخدام جلسته المحفوظة، ولا تحتوي على أي كلمة مرور.
 
-ويحفظ البرنامج بيانات التنظيم في قاعدته المحلية الخاصة. ولا يكتب في ملفات جلسات ستيم.
+إذا توقّف التبديل قبل تشغيل <span dir="ltr">Steam</span> من جديد، يحاول البرنامج إعادة القيمتين كما كانتا، ويخبرك إن تعذّر ذلك. ولا يكتب في ملفات <span dir="ltr">Steam</span> نفسها إطلاقًا. أما بياناته فتبقى في مجلده الخاص (راجع [أين تُحفظ بياناتك](#أين-تُحفظ-بياناتك))، ويسجّل المثبّت البرنامج في ويندوز مثل أي برنامج آخر.
 
 ## حالات الحسابات والتحقق من التبديل
 
@@ -147,7 +146,8 @@ Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
 | ماذا | أين |
 |---|---|
 | تسمياتك ومجموعاتك ومفضلاتك وسجل التبديل | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db`</span> |
-| النسخ الاحتياطية قبل أي كتابة لملف | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\backups\`</span> |
+| نسخة احتياطية من قاعدة البيانات، تُحدَّث عند كل تشغيل | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak`</span> |
+| النسخة الاحتياطية السابقة لها | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak.1`</span> |
 | بيانات دخولك إلى <span dir="ltr">Steam</span> | **لدى <span dir="ltr">Steam</span>. وليست لدى <span dir="ltr">SAV</span> إطلاقًا.** |
 
 الأسماء والمجموعات والملاحظات التي تكتبها مشفّرة بتقنية <span dir="ltr">DPAPI</span> في <span dir="ltr">Windows</span> لحساب
@@ -197,7 +197,18 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 test
 
 ## توقيع التحديثات وتحذير ويندوز
 
-يحمل ملف وصف كل تحديث توقيع المشروع الذي يتحقق منه البرنامج، لكن المثبّت والملف التنفيذي لا يحملان توقيع <span dir="ltr">Authenticode</span> من ويندوز؛ لذلك قد يظهر تحذير <span dir="ltr">SmartScreen</span>. تحقّق من البصمات في <span dir="ltr">`SHA256SUMS.txt`</span> قبل التشغيل. توقيع التحديث لا يعني أن ويندوز سيعرض ناشرًا موثّقًا.
+هذان توقيعان مختلفان. لدى <span dir="ltr">SAV</span> الأول، وليس لديه الثاني.
+
+| | توقيع المشروع للتحديثات | توقيع <span dir="ltr">Authenticode</span> في ويندوز |
+|---|---|---|
+| هل هو موجود؟ | **نعم** | **لا** |
+| ما هو | الملف <span dir="ltr">`sav-release.json.sig`</span>، ويُنشأ بمفتاح الإصدار الخاص بالمشروع | شهادة داخل ملف <span dir="ltr">`.exe`</span> تعرّف ويندوز بالناشر |
+| من يتحقق منه | <span dir="ltr">SAV</span>، قبل أن يعرض أي تحديث | ويندوز، ومنه <span dir="ltr">SmartScreen</span> |
+| ما الذي يغطيه | وصف الإصدار، وفيه الاسم والحجم وبصمة <span dir="ltr">SHA-256</span> للمثبّت وللنسخة المحمولة | ملف <span dir="ltr">`.exe`</span> نفسه |
+
+لذلك لا يعرض ويندوز ناشرًا موثّقًا، وقد يظهر تحذير <span dir="ltr">SmartScreen</span>. وتوقيع التحديث لا يغيّر ذلك.
+
+لا يستطيع <span dir="ltr">SAV</span> التحقق من النسخة الأولى التي تنزّلها بنفسك. قارن بصمتها <span dir="ltr">SHA-256</span> مع <span dir="ltr">`SHA256SUMS.txt`</span>. وهذا الملف نفسه غير موقَّع؛ وللتحقق بصورة أقوى، تحقّق من توقيع الإصدار كما يشرح <span dir="ltr">[RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)</span> (بالإنجليزية).
 
 ## الوثائق
 

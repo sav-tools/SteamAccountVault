@@ -12,7 +12,9 @@ remembered sessions** — no passwords, no tokens, no Steam Guard codes.
 > a full power-off, and with new accounts added through the official client
 > while SAV runs. All of it was measured on one machine; what was not verified,
 > and the limits that remain, are in [Known limitations](docs/KNOWN_LIMITATIONS.md).
-> The installer and the executable are **not code-signed**: verify
+> Updates are signed with this project's own key, but the installer and the
+> executable carry **no Windows Authenticode signature** (see
+> [the difference](#signed-updates-unsigned-windows-files)): check
 > `SHA256SUMS.txt` before you run them.
 
 ---
@@ -44,9 +46,18 @@ application to put one. Specifically it never:
 - writes `config.vdf`, or disables Steam Guard;
 - uploads anything, anywhere. Telemetry does not exist in this codebase.
 
-It writes exactly two things: a **username string** in
-`HKCU\Software\Valve\Steam\AutoLoginUser`, and its own database of your labels
-and groups. Everything else belongs to Steam.
+To switch accounts, SAV changes **exactly two values in the Windows registry**,
+both under `HKCU\Software\Valve\Steam`:
+
+- `AutoLoginUser` — the account name of the account you chose. A username, not
+  a password.
+- `RememberPassword` — set to 1. This on/off flag lets Steam use its own
+  remembered session; it holds no password.
+
+If a switch stops before Steam is started again, SAV tries to put both values
+back, and tells you if it could not. It never writes to Steam's own files. Its
+own data stays in its own folder (see [Where your data lives](#where-your-data-lives)),
+and the installer registers SAV with Windows like any other program.
 
 ## The honest part
 
@@ -92,7 +103,7 @@ Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
 
 Each release also carries `sav-release.json` and its signature,
 `sav-release.json.sig`. SAV checks these itself before offering an update.
-The release key is `08ea01b6ca098fca6ed502b754d901ba`; the backup key is
+The release key's ID is `08ea01b6ca098fca6ed502b754d901ba`; the backup key's is
 `32c4c41d592db29d2e4eba8610a86bbf`. The full public keys are in
 [ShippedTrust.cs](src/SAV.Updates/ShippedTrust.cs), and
 [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) explains how to check a
@@ -105,7 +116,8 @@ from Windows Settings > Apps; your data in `%LOCALAPPDATA%\SteamAccountVault`
 is left in place.
 
 **Portable:** unzip anywhere and run `SteamAccountVault.exe`. Nothing is
-installed, and nothing is written outside `%LOCALAPPDATA%\SteamAccountVault`.
+installed. SAV keeps its own data in `%LOCALAPPDATA%\SteamAccountVault`, the
+same folder the installed version uses.
 
 **Demo mode:** `SteamAccountVault.exe --mock` runs against twelve invented
 accounts and never touches Steam. Useful for a look round before trusting it.
@@ -146,7 +158,8 @@ interface to a right-to-left layout.
 | What | Where |
 |---|---|
 | Your labels, groups, favourites, history | `%LOCALAPPDATA%\SteamAccountVault\accounts.db` |
-| Backups SAV makes before any file write | `%LOCALAPPDATA%\SteamAccountVault\backups\` |
+| A backup of that database, refreshed at each start | `%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak` |
+| The backup before that one | `%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak.1` |
 | Your Steam credentials | **With Steam. Never with SAV.** |
 
 The names, groups and notes you type are encrypted with Windows DPAPI for your
@@ -158,8 +171,10 @@ effect on the Steam account.
 
 ## Troubleshooting
 
-- **Windows SmartScreen warns about the download.** Expected: the files are not
-  code-signed (see *Not signed* below). Check the SHA-256 first.
+- **Windows SmartScreen warns about the download.** Expected: the files carry no
+  Windows Authenticode signature (see
+  [the difference](#signed-updates-unsigned-windows-files)). Check the SHA-256
+  first.
 - **"Steam is asking for authentication."** Steam no longer has a usable
   remembered session for that account. Sign in to it yourself in the official
   Steam client, with *Remember my password* ticked. SAV never asks for, sees or
@@ -196,10 +211,23 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 test
 Integration tests that touch the real Steam client are **skipped** unless you
 set `SAV_RUN_REAL_STEAM_TESTS=1`. They are read-only.
 
-## Not signed
+## Signed updates, unsigned Windows files
 
-These builds carry **no code signature**. Windows SmartScreen will warn you.
-Verify `SHA256SUMS.txt` instead. Any claim that this is signed would be false.
+These are two different signatures. SAV has the first and not the second.
+
+| | Project update signature | Windows Authenticode |
+|---|---|---|
+| Does SAV have it? | **Yes** | **No** |
+| What it is | `sav-release.json.sig`, made with this project's own release key | A certificate built into an `.exe` that names its publisher to Windows |
+| Who checks it | SAV, before it offers an update | Windows, including SmartScreen |
+| What it covers | The release description, which lists the exact name, size and SHA-256 of the setup and the portable zip | The `.exe` file itself |
+
+So Windows shows no verified publisher, and SmartScreen may warn you. The update
+signature does not change that.
+
+SAV cannot check the first copy you download by hand. Compare its SHA-256 with
+`SHA256SUMS.txt`. That file is not signed itself; for a stronger check, verify
+the release signature as [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) describes.
 
 ## Documentation
 
