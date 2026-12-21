@@ -165,5 +165,7 @@ sooner; that test was repaired.
 
 What this does not claim: the flush asks Windows to write the file through, and
 a drive that ignores the request can still lose it. H1 is tested with faults
-injected into values held in memory, never with Steam's own registry key. No
-real Steam switch has been made with the changed code.
+injected into values held in memory, never with Steam's own registry key. When
+this was written, no real Steam switch had been made with the changed code;
+three were made and verified afterwards, on 2026-12-21 (`REAL_TEST_RESULTS.md`).
+None of them exercised a cancel or a failed write.

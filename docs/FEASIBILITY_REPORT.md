@@ -1,5 +1,9 @@
 # Feasibility Report — Phase 0 gate
 
+> **Historical record, 2026-12-06.** Kept as it was written; later work changed some of
+> what it says. For the current state see `KNOWN_LIMITATIONS.md` and
+> `REAL_TEST_RESULTS.md`.
+
 Date: 2026-12-06
 Machine: Windows 11 Pro 10.0.26300
 Steam bootstrapper 11.23.65.88 · Steam client build 1794536281

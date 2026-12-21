@@ -82,6 +82,10 @@ touched. The database format is unchanged.
   update state rendered from demo data.
 - The READMEs gain download, installation, update and troubleshooting
   sections.
+- **Corrected after the release files were built**, so the copies inside the
+  1.0.3 archives still have the old text: both READMEs, both user guides,
+  `KNOWN_LIMITATIONS.md`, and the security, privacy and test documents. The
+  program is unchanged.
 
 ### Tests
 - 704 unit + 142 desktop tests (from 512 + 70), also passing in the clean

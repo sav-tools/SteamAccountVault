@@ -9,8 +9,23 @@ database format and the recovery code are unchanged from 1.0.2.
 
 All results below come from one Windows 11 machine (10.0.26300). Simulated
 and real results are kept apart: everything in this report is automated or
-isolated, and **no real Steam switch has been run for 1.0.3**. The switching
-path did change, so that is a real gap; see "Not tested, and why".
+isolated. The real-Steam results are in `REAL_TEST_RESULTS.md`.
+
+> **Since this report was written (2026-12-21).** The report below describes the
+> state before the real tests and before signing. Afterwards:
+>
+> - the exact installer that was later signed upgraded the real 1.0.2
+>   installation; 422 of 422 program files matched and all account records,
+>   history and settings were unchanged;
+> - three real switches were verified (online to online, online to offline,
+>   offline to online), and Steam came back to the same account after being
+>   closed and reopened by hand in both modes;
+> - the release was signed with key 1, and the signature and checksums verify;
+> - the CI workflow passed on GitHub for the release commit.
+>
+> Still not tested: an update from a published GitHub release, cancelling a
+> switch or a failed registry write with real Steam, Windows 10, and any second
+> machine.
 
 ## Summary
 
@@ -171,7 +186,10 @@ repeated on them before they are signed off.
 - The single-instance mutex and activation message have the same names as
   in 1.0.2, so 1.0.2 and 1.0.3 recognise each other.
 
-## Not tested, and why
+## Not tested, and why (when this report was written)
+
+The first, third and seventh points below have been done since; see the note at
+the top.
 
 - **Installing over the user's real 1.0.2 install, under the real identity.**
   That writes the user's own registry keys and program folder, and needs their

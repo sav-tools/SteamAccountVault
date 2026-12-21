@@ -21,7 +21,7 @@ exactly these values. The trust levels are:
 
 The repository and key are set by editing `ShippedTrust.cs` and rebuilding.
 They are never read from a file, the registry, an environment variable or a
-server response, so nothing outside the signed executable can change them.
+server response, so nothing outside the program itself can change them.
 
 ## What a release consists of
 

@@ -12,8 +12,10 @@ and are recorded here rather than ticked:
   account, the one that did the most switching (round 9). The other accounts
   were not checked.
 
-The boxes below are the template for the next release; they are left unticked
-on purpose.
+The boxes below are kept as they were written for 1.0.0, unticked. **Do not use
+them for a new release:** the first one asks for accounts to be online, which
+SAV must never require. For 1.0.3 and later see `RELEASE_SIGNING.md` and the
+gates in `TEST_REPORT_1.0.3.md`.
 
 ## Must pass first
 

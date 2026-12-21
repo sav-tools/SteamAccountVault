@@ -1,6 +1,6 @@
 # Steam Account Vault — User Guide
 
-Version 1.0.2
+Version 1.0.3
 
 ---
 
@@ -24,8 +24,12 @@ rather than pretend it worked.
 
 ## 2. First run
 
-Unzip the portable build anywhere and run `SteamAccountVault.exe`. SAV reads
-Steam's remembered-account list and shows what it finds. Nothing is installed.
+- **Installed version:** run the installer, then open *Steam Account Vault* from
+  the Start menu.
+- **Portable version:** unzip it anywhere and run `SteamAccountVault.exe`.
+  Nothing is installed.
+
+SAV reads Steam's remembered-account list and shows what it finds.
 
 **Want a look round first?** Run `SteamAccountVault.exe --mock`. That uses twelve
 invented accounts and does not touch Steam at all.
@@ -58,7 +62,8 @@ A normal switch takes about **9–10 seconds**.
 | Result | Meaning |
 |---|---|
 | **Verified** (green) | The account is signed in and active. Confirmed. |
-| **Switched, not signed in** (amber) | Steam selected the account but no session exists. Normal for accounts set to start offline. |
+| **Switched, signed in offline** (green) | The account starts in offline mode, and SAV confirmed the offline sign-in from Steam's own new login record. |
+| **Unverified** (amber) | Steam selected the account, but SAV could not confirm a sign-in. |
 | **Authentication required** (amber) | Steam is asking you to sign in. Do it in Steam — SAV never handles credentials. |
 | **A different account became active** | Something else happened. Nothing is broken; open Steam and pick the account you want. |
 | **Steam did not come back up** | Steam failed to restart. Open it manually. |
@@ -69,10 +74,15 @@ is why switches appeared to silently do nothing.
 
 ### If you cancel
 
-Press **Cancel** while a switch is running. Steam may already have been told to
-shut down, so finish by opening Steam and choosing the account you want. Nothing
-is left broken — the only things SAV changed are a registry username string and,
-optionally, one marker per account.
+Press **Cancel** while a switch is running.
+
+- **Before Steam is started again,** SAV tries to put your previous account
+  selection back if it had changed, and tells you if it could not. If Steam was
+  closed, open it when you are ready.
+- **After Steam has started,** cancelling only stops SAV checking the result.
+
+If SAV says the result is unverified, or that your selection could not be put
+back, open Steam and check which account is signed in.
 
 ---
 
@@ -84,8 +94,10 @@ optionally, one marker per account.
 - **Group** accounts and filter by group.
 - **Alias** an account to whatever name you prefer.
 
-All of this is SAV's own data. **Removing an account from SAV deletes nothing on
-Steam** — it just stops SAV listing it.
+All of this is SAV's own data, and **none of it changes anything in Steam**. To
+hide an account you do not need, open **Edit…** and choose **Archive**; its
+record is kept, and you can show and restore it later. The only records you can
+delete from SAV are *Unlinked* ones, described below.
 
 ### Previously Remembered and Unlinked
 
@@ -133,19 +145,19 @@ There is no password box in this wizard, or anywhere else in SAV.
 
 ## 7. Arabic
 
-Use the **EN / عربي** toggle at the top right. The whole interface switches
-immediately, including the layout direction. No restart.
+Use the language button at the top of the window: **EN** or **عربي**. The whole
+interface switches immediately, including the layout direction. No restart.
 
 ---
 
 ## 8. Diagnostics
 
 **Diagnostics** shows Steam's state, the real Steam client build, SAV's database
-health and the last check time, plus a full report you can copy.
+health and the last check time, plus a full report you can copy or export.
 
 The report contains **no password, token, cookie or full account identifier** —
-accounts appear only as the last four digits of their Steam ID. It is safe to
-share when asking for help.
+accounts appear only as the last four digits of their Steam ID. Read it before
+you share it when asking for help.
 
 ---
 
@@ -158,14 +170,15 @@ close it for you. Quit the game first.
 was revoked by Valve. Sign in again in Steam with "Remember my password" ticked;
 SAV will pick it up on the next refresh.
 
-**An account always says "switched, not signed in."** It is almost certainly set
-to start in offline mode. Open Steam, go online with that account once, and it
-will verify normally afterwards.
+**An account that starts offline ends as unverified.** SAV tries to confirm the
+session from Steam's own login record. If it cannot, open Steam and check the
+account. You do not need to change its offline preference in order to switch.
 
 **The tray icon is missing.** Check the Windows 11 overflow arrow.
 
-**SmartScreen warns on first run.** These builds are not code-signed. Verify the
-file against `SHA256SUMS.txt` if you want certainty.
+**SmartScreen may warn on first run.** The installer carries no Windows
+Authenticode signature, although the update description is signed by this
+project. Check the file's SHA-256 against `SHA256SUMS.txt`.
 
 ---
 
@@ -175,26 +188,48 @@ file against `SHA256SUMS.txt` if you want certainty.
 |---|---|
 | Labels, groups, favourites, switch history | `%LOCALAPPDATA%\SteamAccountVault\accounts.db` |
 | A backup of that database, refreshed at each start | `%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak` |
+| The backup before that one | `%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak.1` |
 | Error log | `%LOCALAPPDATA%\SteamAccountVault\errors.log` |
 | Steam credentials | **With Steam, never with SAV** |
 
 The backup covers **SAV's own database only** — your labels, groups and
 history. SAV does not back up any Steam file, because it does not write any
-Steam file: switching sets a registry value that Steam itself maintains. If
-SAV's database is ever missing or damaged, SAV tells you at startup and asks
+Steam file: switching sets two values in the Windows registry, the account to
+start with and the "remember" flag, and Steam manages its own sessions. If SAV's
+database is ever missing or damaged, SAV tells you at startup and asks
 before restoring; the damaged file is kept, never deleted. Your Steam accounts
 are unaffected either way.
 
-To remove SAV completely: delete the folder you unzipped, and delete
-`%LOCALAPPDATA%\SteamAccountVault`. Your Steam accounts are untouched.
+**To remove the installed version,** use Windows Settings > Apps. SAV's local data
+is kept. **To remove the portable version,** close it and delete its folder.
+
+Delete `%LOCALAPPDATA%\SteamAccountVault` **only** if you also want to lose your
+labels, groups, history, settings and local backups, and keep a copy first if
+you might need them. None of this deletes your Steam accounts.
 
 ---
 
 ## 11. Honest limits
 
-Read [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md). In short: the switching
-works and is verified, but recovery has not been tested against a real induced
-failure, there is no installer yet, and all real-world evidence comes from a
-single machine with one Steam build. Steam's behaviour is observed, not
-promised — Valve can change it in any update, and SAV is built to fail safely
-and say so rather than guess.
+Read [Known limitations](KNOWN_LIMITATIONS.md). In short: switching was tested on
+one real computer, and no failures were provoked on real accounts. SAV has not
+been tested on Windows 10 or on a second computer. Steam's behaviour is observed,
+not promised — Valve can change it in any update, so SAV keeps a verified result
+apart from one it could not confirm.
+
+---
+
+## 12. Updates
+
+Open **Settings > Updates** and press **Check for updates**. You can also turn on
+an optional daily check; it is off by default. A check sends no account details.
+
+When a new version is available, press **Download and install**.
+
+- **Installed version:** when the download has been verified, press **Install
+  now**, then **Close SAV and install**.
+- **Portable version:** SAV never installs over it. It downloads and verifies the
+  new package and shows it to you; close SAV and extract it over your copy.
+
+More: [how updates are verified](UPDATE_SECURITY_DESIGN.md) ·
+[release notes](RELEASE_NOTES_1.0.3.md).

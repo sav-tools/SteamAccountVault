@@ -4,8 +4,8 @@ Three different numbers get called "how many accounts" and merging them is how
 a tool ends up promising something it cannot deliver. They are kept apart here
 deliberately, and the release notes must use these words.
 
-Last updated 2026-12-13, **before round 4** of the real-Steam tests. The third
-number changes when that round runs; the first two do not.
+Sections 1 and "What encryption costs" were measured on 2026-12-13. Sections 2
+and 3 were updated on 2026-12-21.
 
 ## 1. Account records SAV stores — unbounded
 
@@ -69,42 +69,36 @@ SAV can only switch to an account Steam itself still has a remembered session
 for. That list lives in Steam's `loginusers.vdf`, Steam maintains it, and
 Steam decides when an entry expires. SAV never writes it.
 
-**On this machine: 6.** That is an observation of one machine on one day, not
-a capability. Session retention is Valve's behaviour and can change in any
-client update, which is why no part of SAV promises "unlimited remembered
-sessions" (`docs/STEAM_COMPATIBILITY_RESEARCH.md`).
+**On the test machine: 9**, on 2026-12-18. That is an observation of one
+machine, not a capability. Session retention is Valve's behaviour and can change in any client update, which is why no part of SAV
+promises "unlimited remembered sessions" (`docs/STEAM_COMPATIBILITY_RESEARCH.md`).
 
-## 3. Accounts a switch has actually been **verified** to reach — 3
+## 3. Accounts a switch has actually been **verified** to reach — at least 7
 
 This is the only number backed by evidence, and it is the smallest.
 
-A switch counts as verified when `ActiveProcess\ActiveUser` reports the
-requested account id, on consecutive stable reads, with a live process id.
-Anything else is `SwitchedNotSignedIn`, `AuthenticationRequired`,
-`IdentityMismatch`, `Unverified` or `SteamDidNotStart` — never a success.
+A switch counts as verified in one of two ways:
 
-**3 of the 6 remembered accounts have been verified**, across 7 consecutive
-switches with no re-authentication (`docs/REAL_TEST_RESULTS.md`, round 3).
+- **Online:** `ActiveProcess\ActiveUser` reports the requested account id, on
+  consecutive stable reads, with a live process id.
+- **Offline:** Steam wrote a new login record for the requested account in this
+  session, and no other account has a newer one. An account that starts in
+  offline mode never populates `ActiveUser`, so this is the evidence there is.
 
-The other **3 have `WantsOfflineMode = 1`**. Such an account never populates
-`ActiveUser` at all, so a switch to it can only ever be reported as
-`SwitchedNotSignedIn`. That is a correct refusal to claim success, not a
-failure of the switch — but it means those three are **not** verified, and
-they will not be until the setting is changed in the Steam client by the
-person who owns them. SAV does not change it.
+Anything else is reported as unverified, or as needing authentication, never as
+a success.
+
+The seven are three online accounts (round 3), one that starts offline (round
+5b), the seventh and eighth accounts, added through the official client (rounds
+12 and 13), and the ninth, verified offline with 1.0.3 on 2026-12-21. See `docs/REAL_TEST_RESULTS.md`. The other remembered accounts were
+not counted here, because no recorded round shows a verified switch to them; it
+does not mean such a switch failed.
+
+SAV never changes an account's offline preference, and never asks you to.
 
 ## Saying it in one line
 
 > SAV stores an unlimited number of account records. It can switch to any
-> account Steam still remembers on this machine — 6 at the time of writing.
-> Switching has been verified end to end for 3 of them; the other 3 start in
-> offline mode, which Steam does not report an active user for, so SAV reports
-> those switches as unverified rather than claiming they worked.
-
-## What would change these numbers
-
-- Round 4 re-runs the switch sequence through the shipped application rather
-  than the PowerShell module, and adds a seventh account. Number 3 is expected
-  to rise; it will be recorded as measured, not as hoped.
-- Taking the three offline-mode accounts online would make all six verifiable.
-  That is a change only the account owner can make.
+> account Steam still remembers on the computer it runs on. On the one machine
+> it was tested on, Steam remembered 9, and verified switches are recorded for
+> at least 7 of them.

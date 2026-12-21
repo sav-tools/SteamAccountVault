@@ -1,29 +1,18 @@
 # Known Limitations
 
-Version 1.0.0, 2026-12-18 (first written for 0.9.0, 2026-12-06). Read this before relying on SAV.
+Version 1.0.3, 2026-12-21. Read this before relying on SAV.
 
-## Why this is not called 1.0
+## The short list
 
-The brief's acceptance criteria are partly met. Being specific:
-
-| Criterion | State |
-|---|---|
-| Previous failure investigated | **Met** — `ROOT_CAUSE_ANALYSIS.md` |
-| Safe switching mechanism demonstrated | **Met** — 19 real switches, verified |
-| Active account verifiable | **Met** — via `ActiveProcess\ActiveUser` |
-| No artificial account limit | **Met** — 10,000 records measured |
-| Real and simulated results separated | **Met** — separate documents, never totalled |
-| Arabic and English interfaces | **Met** — live switching, RTL verified |
-| Interface matches the approved design | **Mostly** — card view done; list and compact table views are not |
-| Recovery mechanisms tested | **Met** — 15 tests inducing real failures on real files, including locked files and symbolic links |
-| Security review completed | **Partly** — design and dependency scan done; no independent audit |
-| No authentication secrets exposed | **Met** — nothing in the codebase can read them |
-| Installer and portable builds work | **Met** — both built; install → run → uninstall verified, leaving zero files |
-| Limitations documented | This file |
-
-Calling it 1.0.0 would misrepresent the remaining gaps: the security review is
-a self-audit, nothing is code-signed, and all real-world evidence comes from one
-machine.
+- **One computer.** All real-Steam evidence comes from a single Windows 11 PC,
+  one network and one person's accounts. No second machine and no Windows 10
+  system has run SAV.
+- **No Windows Authenticode signature.** Updates are signed with this project's
+  own release key, but Windows does not know that key, so SmartScreen may warn.
+- **Reviewed, not certified.** Independent reviews of the 1.0.3 source code were
+  made before release and their findings fixed (`AUDIT_REPORT_1.0.3.md`). They
+  read the code and did not run SAV; they are not a security certification.
+- **Steam's own behaviour is outside SAV's control.** See the next section.
 
 ## Steam behaviour SAV cannot change
 
@@ -31,128 +20,85 @@ machine.
   clear a token with no warning; it happened twice on the test machine. SAV
   therefore never shows "Ready" — only Remembered, and only *verified* after a
   switch actually succeeds.
-- **Offline-mode accounts cannot be verified.** Accounts with
-  `WantsOfflineMode=1` never sign in to a Steam server and so never populate the
-  active-user signal. Three of the six accounts on the test machine are like
-  this. Switching to them reports *switched, not signed in* — honest, but not a
-  confirmation.
+- **An offline session is confirmed differently.** Accounts set to start in
+  offline mode never appear as the signed-in user, so SAV confirms them from
+  Steam's own login record instead. When it cannot, it reports the switch as
+  unverified. What that does and does not prove is set out under
+  "Switching to an account that starts in offline mode" below.
 - **Session retention is Valve's to decide.** No maximum is documented, and none
-  was found (Steam's cache held 7 records against 6 listed accounts). That is an
-  observation on one machine, not a guarantee.
+  was found. That is an observation on one machine, not a guarantee.
 - **The mechanism is observed, not contracted.** Everything SAV relies on was
-  measured against Steam client build **1794536281**. Valve can change it in any
-  update. SAV detects the build, fails closed on an unfamiliar file format, and
+  first measured against Steam client build **1794536281**, and the real tests
+  of 1.0.3 on 2026-12-21 ran on build **1797451042**. Valve can change it in any
+  update. SAV reads the build, fails closed on an unfamiliar file format, and
   reports "unverified" rather than guessing.
 
 ## Not tested
 
-- **Recovery of a damaged *Steam* file.** SAV's own files are covered by real
-  induced-failure tests; Steam's are not, though SAV does not write them on the
-  default path.
-- **Retention across a Windows restart.**
-- **More than 6 accounts as real Steam sessions.** The brief asked for real
-  switching at 2, 5, 6, 8, 10 and 20 accounts. The test machine has **6**
-  remembered sessions, so 8, 10 and 20 cannot be exercised as sessions at all.
-  The user's decision, recorded on 2026-12-08, was to scope the real-Steam
-  acceptance tests to those 6 rather than create more Steam accounts.
-
-  So the distinction the brief itself draws matters here, and this document
-  will not blur it:
-
-  | | verified against real Steam | verified as SAV records only |
-  |---|---|---|
-  | **2, 5, 6 accounts** | yes | yes |
-  | **8, 10, 20 accounts** | **no — not possible on this machine** | yes |
-  | **10,000 accounts** | no | yes, with timings |
-
-  There is **no account limit in SAV**, and the record side is measured to
-  10,000. But "SAV handles 20 accounts" is a claim about records, not about 20
-  Steam sessions switching correctly, and nobody has observed the latter.
+- **Recovery of a damaged *Steam* file.** SAV's own files are covered by tests
+  that cause real failures in temporary files; Steam's are not, and SAV never
+  writes them.
+- **More than nine remembered accounts in real Steam.** Nine were remembered on
+  the test machine by 2026-12-18. Switches were verified to online accounts, to
+  accounts that start offline, and to three accounts added while SAV was
+  installed (`REAL_TEST_RESULTS.md`, rounds 3, 5b, 12 and 13, and the 1.0.3
+  section). Not every account was a target. SAV's own records were measured to 10,000, which is a
+  statement about storage and not about Steam sessions.
+- **Cancelling a switch, or a failed registry write, with real Steam.** Both are
+  covered by simulation only. They were not provoked on real accounts.
 - **Switching while Steam is mid-update.**
-- **Windows 10.** Built and tested on Windows 11 (10.0.26300) only.
-- **Any machine but one.** All real-Steam evidence comes from a single PC, one
-  Steam build, one network.
+- **Windows 10**, and any computer other than the one described above.
+- **An update installed from a release published on GitHub.** See "Updates"
+  at the end.
 
 ## Not built
 
-> **This list was out of date and is corrected here.** It carried list and
-> compact table views, the light theme and the Windows Hello lock as "not
-> built" after all three had been implemented for the v1.0.0 work. A
-> limitations document that undersells the product is still a limitations
-> document that is wrong, and it is the one file a reader is most entitled to
-> take literally.
-
 - Account avatars from Steam, import/export of account metadata, keyboard
-  shortcuts, startup-with-Windows, update checks.
+  shortcuts, startup-with-Windows.
 - **Restoring a set-aside backup from inside the app.** When you decline an
   offered restore, SAV copies your backup to `accounts.db.bak.kept-<stamp>` and
   tells you where it is. Putting it back is a manual step: close SAV, rename
   that file to `accounts.db`, start SAV again. There is no button for it.
 - **Arabic for the recovery engine's own messages.** The startup recovery
-  dialogs are translated, but the engine's `Explanation` text is English only,
-  and it is shown verbatim in more places than this list used to admit: the
-  locked, unsafe and corrupt-database cases, the restore-offer dialog when your
-  database is missing but a backup is there, and the outcome dialog after
-  **every** restore — including a successful one and including the sentences
-  about files SAV could not put back. So an Arabic user who ever needs recovery
-  sees an English sentence at the moment it matters most. The dialog's own
-  heading, buttons and the "your copy is here" labels around it are translated.
+  dialogs are translated, but the engine's `Explanation` text is English only.
+  It is shown in the locked, unsafe and corrupt-database cases, in the
+  restore-offer dialog when your database is missing but a backup is there, and
+  in the outcome dialog after **every** restore, including a successful one. So
+  an Arabic user who ever needs recovery sees an English sentence at the moment
+  it matters most. The dialog's own heading, buttons and the "your copy is
+  here" labels around it are translated.
 
-### Built since this list last said otherwise
+## How many accounts SAV can show is Steam's number, not SAV's
 
-- **List and compact table views.** All three view modes are wired
-  (`--list`, `--table`).
-- **Light theme.** `ThemeManager` applies it live via `DynamicResource`
-  (`--light`).
-- **You cannot yet name, group or annotate an account.** `AccountRecord`
-  carries `Alias`, `Group`, `Notes` and `Archived`; the account list shows a
-  **Group** column and a **Group** filter above it. Nothing in the interface
-  can set any of them — the only record SAV writes is the favourite star. So
-  the Group column reads `—` on every row and the filter offers only "All
-  Groups", for everyone, always. It is a control that cannot yet do anything.
-  This is the widest gap between what SAV stores and what it lets you manage,
-  and it is a missing feature rather than a fault: nothing misbehaves, the
-  fields simply have no way in.
+SAV stores as many records as you like. Reading them takes about half a
+millisecond each, because names, groups and notes are decrypted one by one
+(`CAPACITY.md`). But SAV can only **switch** to the accounts **Steam itself
+remembers**. This follows from the one rule SAV will not bend: it has no
+password field anywhere, so it cannot create a session, only recognise one the
+official Steam client already made. An account Steam has forgotten stays in the
+list as *Previously Remembered*, without a Switch button, until you sign in to
+it in Steam again. Treat "unlimited records" as a statement about storage, never
+as a count of accounts you can switch to.
 
-- **A record is invisible while Steam has forgotten its account.** The list is
-  built from the sessions Steam remembers, so if Steam drops one — a token
-  rejected or revoked, which its own logs show happening without warning —
-  your favourite for that account stops being shown. **It is not deleted.** It
-  stays in `accounts.db`, archived records included, and comes back as soon as
-  you sign into that account in Steam again; this is pinned by
-  `A_record_survives_Steam_forgetting_the_account_it_belongs_to`. But while it
-  is gone from the list, nothing in the interface tells you the record is
-  still there.
+## The Windows Hello lock
 
-- **How many accounts SAV can show is Steam's number, not SAV's.** SAV stores
-  as many records as you like — the store reads 10,000 of them in about 25 ms
-  on this machine, and the `loginusers.vdf` parser is tested at 10,000
-  accounts. But the account list is built from the accounts **Steam itself
-  remembers**, and your records attach labels, groups and favourites to those.
-  This follows from the one rule SAV will not bend: it has no password field
-  anywhere, so it cannot create a session, only recognise one the official
-  Steam client already made. An account Steam has forgotten disappears from
-  the list until you sign into it in Steam again. Treat "unlimited records" as
-  a statement about storage, never as a count of accounts you can switch to.
+The lock is optional. It hides the window and requires Hello to reveal it. It is
+**not encryption** and the database is unaffected, because SAV holds no
+credentials for it to protect.
 
-- **Windows Hello lock.** `SAV.Security/WindowsHello.cs`, optional. Note what
-  it is: the lock hides the window and requires Hello to reveal it. It is
-  **not encryption** and the database is unaffected, because SAV holds no
-  credentials for it to protect.
-
-  Your choice of lock is remembered in `settings.json`, beside the database
-  in SAV's data folder. Both are ordinary files owned by your Windows
-  account, so anything already running as you can read the account list or
-  switch the lock off. The lock keeps someone who walks up to an unlocked
-  screen out of the window; it is not a defence against software running as
-  you, and it was never built to be one. If the lock is on but Hello has
-  since been removed from the machine, SAV says so and lets you in rather
-  than shutting you out of your own records.
+Your choice of lock is remembered in `settings.json`, beside the database
+in SAV's data folder. Both are ordinary files owned by your Windows
+account, so anything already running as you can read the account list or
+switch the lock off. The lock keeps someone who walks up to an unlocked
+screen out of the window; it is not a defence against software running as
+you, and it was never built to be one. If the lock is on but Hello has
+since been removed from the machine, SAV says so and lets you in rather
+than shutting you out of your own records.
 
 ## What the backup of your account list does and does not promise
 
 SAV keeps its own two-generation backup of your labels, groups and notes beside
-the database: `accounts.db.bak` and, behind it, `accounts.db.bak.1`. Three
+the database: `accounts.db.bak` and, behind it, `accounts.db.bak.1`. Some
 things about it are worth knowing before you rely on it.
 
 - **The previous generation ages out, by design.** Every healthy start refreshes
@@ -243,7 +189,8 @@ Two limits of that reader are worth stating rather than discovering:
 
 ## Security caveats
 
-- **Nothing is code-signed.** SmartScreen will warn. Verify `SHA256SUMS.txt`.
+- **No Windows Authenticode signature.** SmartScreen may warn. Verify
+  `SHA256SUMS.txt`, or the project's own release signature (`RELEASE_SIGNING.md`).
 - **The local database is only partly encrypted.** The names, groups and notes
   you type are encrypted with Windows DPAPI for your Windows account (see
   "Encrypted metadata" below). Steam's own account names and IDs, colours,
@@ -251,8 +198,9 @@ Two limits of that reader are worth stating rather than discovering:
   names and IDs unencrypted in `loginusers.vdf` a directory away. DPAPI stops a
   copied file being read under another account; it does not stop anything
   running as you, which can decrypt exactly as SAV does.
-- **No independent security audit.** The design was reviewed against the brief's
-  prohibitions and the dependency scan is clean, but one author reviewed it.
+- **The independent reviews were of source code only.** They covered 1.0.3, did
+  not run SAV, and are not a security certification. Their findings and fixes
+  are in `AUDIT_REPORT_1.0.3.md`.
 - A real high-severity CVE was found and fixed during development
   (GHSA-2m69-gcr7-jv3q, a vulnerable transitive SQLite). Re-run
   `dotnet list package --vulnerable --include-transitive` after any change.
@@ -262,13 +210,13 @@ Two limits of that reader are worth stating rather than discovering:
 The thing the product exists for — switching Steam accounts safely, and knowing
 whether it worked — is built and demonstrably works, for online and offline
 accounts, across a restart and a full power-off. The evidence base is still one
-machine and one person's accounts, nothing is code-signed, and every limit on
-this page is real. `docs/REAL_TEST_RESULTS.md` records what was measured and
+machine and one person's accounts, the files carry no Authenticode signature, and every
+limit on this page is real. `docs/REAL_TEST_RESULTS.md` records what was measured and
 what was not.
 
 ## What your aliases, groups and notes are, and are not
 
-You can now give an account your own name, put it in a group, pick a colour
+You can give an account your own name, put it in a group, pick a colour
 for it and write notes against it. All of that is **yours**, not Steam's: SAV
 stores it and Steam never sees it.
 
@@ -316,7 +264,9 @@ brings it back. It is never removed from the database, and a search still
 finds it even when archived accounts are hidden — so typing a name can never
 make SAV look like it lost the account.
 
-There is no delete. Nothing in SAV removes an account record.
+A record that belongs to a Steam account cannot be deleted from SAV, only
+archived. The one kind of record you can delete is an **Unlinked** one, which
+names no Steam account (see below), and SAV asks you to confirm first.
 
 ## Encrypted metadata: what you lose by moving the database
 
@@ -602,7 +552,7 @@ is the store and community web view failing to authenticate because there is no
 network, which is exactly what offline mode means. It is noted here so a reader
 who finds it does not think it was passed over.
 
-SAV reads that value and accepts it as verification only when all three of
+SAV reads that value and accepts it as verification only when all five of
 these hold:
 
 1. A Steam client is running and its start time is readable.

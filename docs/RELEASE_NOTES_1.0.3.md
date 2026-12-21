@@ -27,15 +27,19 @@ sidebar shows a small marker when a new version is available.
 **Fixed after an independent security review.** Old, unencrypted copies of
 names and notes that earlier versions could leave inside the database file are
 cleared at the first start. Switches are verified more strictly, so an offline
-switch that cannot be proven is now shown as unverified. Cancelling a switch
-before Steam starts puts your previous account selection back. Details:
-`docs/AUDIT_REPORT_1.0.3.md`.
+switch that cannot be proven is now shown as unverified. If you cancel a switch
+before Steam starts, SAV tries to put your previous account selection back and
+tells you if it could not. Details: `docs/AUDIT_REPORT_1.0.3.md`.
 
 **How far this has been tested.** This is the first public release. Everything
-was built and tested on one Windows 11 machine, including real switches between
-the accounts on it (made with earlier versions; the stricter checks in 1.0.3
-have been tested with a simulated Steam only); no second machine and no Windows 10 system have run it. SAV
-switches between sessions that Steam itself remembers. Steam decides how long
+was built and tested on one Windows 11 machine; no second machine and no
+Windows 10 system have run it. On 2026-12-21 the released installer upgraded a
+real 1.0.2 installation with all its data unchanged, and three real switches
+were verified: online to online, online to offline, and offline to online.
+Cancelling a switch and a failed write of the account selection were tested with
+a simulated Steam only. (These notes were completed after the release files were
+built, so the copy inside the archives still says that the stricter checks were
+only simulated.) SAV switches between sessions that Steam itself remembers. Steam decides how long
 those last, and an account may at any time need you to sign in again in the
 official Steam client; SAV cannot prevent that. See
 `docs/KNOWN_LIMITATIONS.md`.
@@ -80,10 +84,12 @@ unchanged; 1.0.0 to 1.0.3 read each other's files.
 قاعدة البيانات. وأصبح التحقق من التبديل أدق، لذلك يظهر التبديل دون اتصال الذي لا
 يمكن إثباته على أنه غير مؤكد. وعند إلغاء التبديل قبل تشغيل <span dir="ltr">Steam</span> يحاول البرنامج إعادة اختيار حسابك السابق ويبلّغك إن تعذّرت الاستعادة. التفاصيل في <span dir="ltr">`docs/AUDIT_REPORT_1.0.3.md`</span>.
 
-**مدى الاختبار عند إعداد ملاحظات الإصدار.** هذا أول إصدار عام. بُني كل شيء واختُبر على جهاز واحد يعمل بنظام
-<span dir="ltr">Windows 11</span>، بما في ذلك عمليات تبديل حقيقية بين الحسابات الموجودة عليه (أُجريت بإصدارات سابقة؛
-أما الفحوص الأدق في <span dir="ltr">1.0.3</span> فاختُبرت مع <span dir="ltr">Steam</span> محاكى فقط)؛ ولم يُشغَّل
-على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. يبدّل <span dir="ltr">SAV</span> بين جلسات يحفظها <span dir="ltr">Steam</span> نفسه، وSteam هو
+**مدى الاختبار.** هذا أول إصدار عام. بُني كل شيء واختُبر على جهاز واحد يعمل بنظام
+<span dir="ltr">Windows 11</span>؛ ولم يُشغَّل على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. في <span dir="ltr">2026-12-21</span> حدّث
+المثبّت المنشور نسخة حقيقية من <span dir="ltr">1.0.2</span> دون تغيير أي من بياناتها، وتم التحقق من ثلاث عمليات تبديل
+حقيقية: من متصل إلى متصل، ومن متصل إلى غير متصل، ومن غير متصل إلى متصل. أما إلغاء التبديل
+وفشل حفظ اختيار الحساب فاختُبرا مع <span dir="ltr">Steam</span> محاكى فقط. (اكتملت هذه الملاحظات بعد بناء ملفات
+الإصدار، لذلك لا تزال النسخة الموجودة داخل الأرشيفات تقول إن الفحوص الأدق اختُبرت بالمحاكاة فقط.) يبدّل <span dir="ltr">SAV</span> بين جلسات يحفظها <span dir="ltr">Steam</span> نفسه، وSteam هو
 من يحدد مدة صلاحيتها، وقد يحتاج أي حساب في أي وقت إلى أن تسجّل الدخول إليه من جديد
 في عميل <span dir="ltr">Steam</span> الرسمي؛ ولا يستطيع <span dir="ltr">SAV</span> منع ذلك. راجع <span dir="ltr">`docs/KNOWN_LIMITATIONS.md`</span>.
 

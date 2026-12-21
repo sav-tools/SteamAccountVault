@@ -64,7 +64,7 @@ and the installer registers SAV with Windows like any other program.
 **SAV does not show a "Ready" status.** Whether a remembered account still has a
 valid session can only be learned by trying — Steam's own logs show tokens being
 rejected and cleared with no warning. So accounts are shown as **Remembered**,
-**Starts Offline**, **Needs Authentication** or **Active**, and a switch is
+**Starts Offline**, **Auth Required** or **Active**, and a switch is
 reported as *verified* only when SAV positively identified the account as signed
 in. Anything else says so plainly.
 
@@ -166,8 +166,9 @@ The names, groups and notes you type are encrypted with Windows DPAPI for your
 Windows account. Steam's own account names and IDs are stored as Steam itself
 stores them in `loginusers.vdf`: unencrypted.
 
-Deleting an account from SAV removes **only** SAV's record of it. It has no
-effect on the Steam account.
+SAV cannot delete a Steam account. An account you do not want to see can be
+**archived**, which only hides it in SAV. The only records SAV can delete are
+*Unlinked* ones, which belong to no Steam account.
 
 ## Troubleshooting
 
@@ -232,6 +233,7 @@ the release signature as [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) describes
 ## Documentation
 
 - [Known limitations](docs/KNOWN_LIMITATIONS.md) — read this one
+- [User guide](docs/USER_GUIDE_EN.md) — installing, switching and updating, step by step
 - [Release notes 1.0.3](docs/RELEASE_NOTES_1.0.3.md), [test report](docs/TEST_REPORT_1.0.3.md), [security audit of the updater](docs/AUDIT_REPORT_1.0.3.md), [privacy report](docs/PRIVACY_REPORT_1.0.3.md)
 - [Screenshots](docs/screenshots/README.md) — rendered from demo data
 - [Root cause analysis](docs/ROOT_CAUSE_ANALYSIS.md) — why the earlier attempts didn't work

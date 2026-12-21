@@ -1,5 +1,9 @@
 # Privacy report: SAV 1.0.3 publication copy and release candidate
 
+> **Written before publication.** It describes the publication copy and the
+> review candidate. The same gate was run again, and passed, on the final signed
+> release files and on the repository with its history.
+
 The development repository holds traces of the maintainer's machine and
 accounts from earlier work. It stays private and is never pushed. What would
 be published is:

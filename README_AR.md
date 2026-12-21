@@ -154,7 +154,7 @@ Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
 <span dir="ltr">Windows</span> الخاص بك. أما أسماء حسابات <span dir="ltr">Steam</span> ومعرّفاتها فتُحفظ كما يحفظها <span dir="ltr">Steam</span> نفسه
 في <span dir="ltr">`loginusers.vdf`</span>: دون تشفير.
 
-حذف حساب من <span dir="ltr">SAV</span> يزيل **فقط** سجل <span dir="ltr">SAV</span> الخاص به، ولا أثر له على حساب <span dir="ltr">Steam</span> نفسه.
+لا يستطيع <span dir="ltr">SAV</span> حذف حساب <span dir="ltr">Steam</span>. ويمكنك **أرشفة** حساب لا تريد رؤيته، وهذا يخفيه داخل <span dir="ltr">SAV</span> فقط. والسجلات الوحيدة التي يستطيع <span dir="ltr">SAV</span> حذفها هي السجلات *غير المرتبطة*، وهي لا تخص أي حساب <span dir="ltr">Steam</span>.
 
 ## حل المشكلات
 

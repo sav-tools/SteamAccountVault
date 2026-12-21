@@ -83,7 +83,7 @@
 - **جمّع** الحسابات في مجموعات وصفِّ حسبها.
 - **سمِّ** أي حساب بالاسم الذي تفضّله.
 
-كل هذا بيانات خاصة بـ <span dir="ltr">SAV</span>. و**إزالة حساب من <span dir="ltr">SAV</span> لا تحذف شيئًا في <span dir="ltr">Steam</span>** — بل تزيل سجل تنظيم الحساب داخل البرنامج فقط.
+كل هذا بيانات خاصة بـ <span dir="ltr">SAV</span>، و**لا يغيّر شيئًا في <span dir="ltr">Steam</span>**. لإخفاء حساب لا تحتاج إليه، افتح **تعديل…** ثم اختر **أرشفة**؛ يبقى سجله محفوظًا ويمكنك إظهاره واستعادته لاحقًا. ولا يمكن حذف سجل من <span dir="ltr">SAV</span> إلا إذا كان *غير مرتبط* بأي حساب، كما هو موضّح أدناه.
 
 ### «كان محفوظًا» و«غير مرتبط»
 
@@ -166,6 +166,7 @@ Valve. سجّل الدخول مجددًا في <span dir="ltr">Steam</span> مع
 |---|---|
 | التسميات والمجموعات والمفضلة وسجل التبديل | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db`</span> |
 | نسخة احتياطية من قاعدة البيانات، تُحدَّث عند كل تشغيل | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak`</span> |
+| النسخة الاحتياطية السابقة لها | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\accounts.db.bak.1`</span> |
 | سجل الأخطاء | <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault\errors.log`</span> |
 | بيانات دخول <span dir="ltr">Steam</span> | **لدى <span dir="ltr">Steam</span>، وليست لدى <span dir="ltr">SAV</span> إطلاقًا** |
 

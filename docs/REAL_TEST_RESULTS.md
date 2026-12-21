@@ -4,6 +4,12 @@
 recorded separately from the simulated suite in `FEASIBILITY_REPORT.md` §5 and
 are never added to those totals.
 
+> **How to read this.** The rounds are in the order they were run, each kept as
+> it was written at the time. Early rounds say that offline accounts cannot be
+> verified, and list items as not yet tested; later rounds changed both. The
+> newest results, for 1.0.3, are at the end. For the current state see
+> `KNOWN_LIMITATIONS.md`.
+
 Date: 2026-12-06, 20:09–20:10 local
 Host: Windows 11 Pro 10.0.26300
 Steam bootstrapper 11.23.65.88 · client build 1794536281
@@ -2020,3 +2026,34 @@ Same procedure as 1.0.1, from the user's own shell:
 - **Forbidden files:** none.
 - **Installed tree against the scanned portable tree:** 420 of 420 identical.
 - **Source zip against `git ls-files`:** 202 entries each way, no difference.
+
+## 1.0.3 before signing: upgrade, switches and Steam restarts (2026-12-21)
+
+Run with the user's approval on the exact installer to be signed (build
+`1922f5b`, `SAV_v1.0.3_Setup.exe`, SHA-256 `e817d389...`). The user made every
+switch and restart. The file was signed afterwards without being changed. Steam
+client build 1797451042. A read-only watcher recorded Steam's own registry values,
+processes and login records, last-4 handles only.
+
+| Check | Result |
+|---|---|
+| Data folder backed up with SAV closed | 25 of 25 files identical |
+| Silent upgrade 1.0.2 -> 1.0.3 | exit 0, same folder, 422 of 422 program files match the release |
+| Data folder and Steam login settings across the install | unchanged |
+| First start: the one-time scrub | completion recorded, integrity check ok, no free pages |
+| Records, history and settings after the first start | 9 of 9 records identical in every field, 22 history rows identical, settings identical |
+
+| Step | SAV | Steam's own values |
+|---|---|---|
+| acct-Q online -> acct-A online | `Completed` | client 20:15:28, active acct-A at 20:15:30 |
+| acct-A online -> acct-Q offline | `OfflineSessionVerified` | client 20:16:23, login record 20:16:24, nobody signed in online |
+| Steam closed and reopened by hand, offline | not involved | client 20:40:20, acct-Q still selected, new login record 20:40:21 |
+| acct-Q offline -> acct-A online | `Completed` | client 20:40:39, active acct-A at 20:40:41 |
+| Steam closed and reopened by hand, online | not involved | client 20:41:01, active acct-A at 20:41:03 |
+
+No offline preference changed and no account was dropped. Afterwards all 9
+records were still identical, `errors.log` was unchanged, and the history held
+the three new switches.
+
+Not exercised for real: cancelling a switch, and a failed registry write. Those
+paths are covered by simulation only, and were not provoked on real accounts.

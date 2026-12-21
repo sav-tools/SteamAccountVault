@@ -1,11 +1,11 @@
 # Security
 
-Version 1.0.0 · 2026-12-18 (first written for 0.9.0, 2026-12-07)
+Version 1.0.3 · 2026-12-21 (first written for 0.9.0, 2026-12-07)
 
 ## The one-sentence version
 
-SAV writes a **username string** to the registry and starts Steam. Every secret
-stays with Steam, because SAV has no code capable of reading one.
+SAV writes a **username and an on/off flag** to the registry and starts Steam.
+Every secret stays with Steam, because SAV has no code capable of reading one.
 
 ---
 
@@ -18,10 +18,10 @@ stays with Steam, because SAV has no code capable of reading one.
 | `HKCU\...\ActiveProcess\ActiveUser`, `pid` | read | Who is signed in now. This is the verification signal. |
 | `HKCU\Software\Valve\Steam\RunningAppID` | read | Refuse to switch while a game runs. |
 | `HKLM\...\Valve\Steam\InstallPath` | read | Locate Steam. |
-| `config/loginusers.vdf` | read (write is opt-in and unused by default) | Account names, personas, flags. **Contains no tokens.** |
+| `config/loginusers.vdf` | **read only** | Account names, personas, flags and last-login times. **Contains no tokens.** |
 | `config/config.vdf` | **read only** | The `Accounts` name→SteamID map, nothing else. |
 | `logs/bootstrap_log.txt` | read | The real client build number. |
-| `%LOCALAPPDATA%\Steam\local.vdf` | **key count only** | Number of session records. Values are never read. |
+| `%LOCALAPPDATA%\Steam\local.vdf` | **not opened** | Steam's token cache. Only the PowerShell reference module in `prototype/`, which is not part of the application, counts its entries; it never reads their values. |
 | `%LOCALAPPDATA%\SteamAccountVault\` | read/write | SAV's own database and backups. |
 | `%LOCALAPPDATA%\SteamAccountVault\updates\` | read/write | Downloaded, verified update packages and the update note (1.0.3+). User and SYSTEM only. |
 | `https://api.github.com`, `https://github.com` (+ GitHub's asset hosts) | HTTPS GET | Update check and download, only when asked (1.0.3+). No user data sent. |
@@ -33,8 +33,8 @@ capability, not by a runtime check:
 
 - Request or store a Steam password — **there is no password field in the application.**
 - Store Steam Guard codes, or disable Steam Guard.
-- Extract authentication tokens or cookies. `ConnectCache` values are never read;
-  only its keys are counted.
+- Extract authentication tokens or cookies. The application never opens the file
+  that holds them.
 - Read `ssfn*` files. No code path opens them.
 - Read Steam process memory, inject code or DLLs, or hook anything.
 - Intercept Steam network traffic, or implement any kind of input capture.
@@ -55,9 +55,9 @@ The type system is the first line of this contract.
 TcNo is the closest comparable tool. SAV diverges in four ways, each for a
 reason established by measurement rather than preference:
 
-1. **It does not write `loginusers.vdf`.** Setting the registry value is enough;
+1. **It does not write `loginusers.vdf`.** Setting the registry values is enough;
    Steam moves its own marker. This removes the whole file-corruption risk class
-   from the normal path. TcNo rewrites that file on every switch.
+   from SAV. TcNo rewrites that file on every switch.
 2. **It does not write `config.vdf`.** TcNo rewrites it to toggle a setting.
 3. **It shuts Steam down gracefully** with `steam.exe -shutdown` and waits for
    every process including helpers. TcNo terminates processes by name; its open
@@ -110,20 +110,27 @@ Telemetry does not exist. There is nothing to disable.
 
 Stated plainly rather than buried:
 
-- **No independent audit.** One author reviewed this against the brief.
-- **Nothing is code-signed.** Verify `SHA256SUMS.txt`.
+- **Reviewed, not certified.** Independent reviews read the 1.0.3 source code and
+  their findings were fixed (`AUDIT_REPORT_1.0.3.md`). They did not run SAV.
+- **No Windows Authenticode signature.** Updates are signed with the project's own
+  key; Windows itself shows no publisher. Verify `SHA256SUMS.txt`.
 - **The local database is only partly encrypted.** Your names, groups and notes
   are DPAPI-encrypted for your Windows account; Steam's account names and IDs,
   colours, flags and switch history are not. DPAPI protects a copied file, not
   the file from programs running as you. Windows file permissions apply.
 - **The app lock is not a security boundary.** It hides the window. It protects
   nothing, because SAV holds nothing worth protecting.
-- **Recovery paths are unit-tested only**; no real failure has been induced.
+- **Recovery is tested on temporary files only.** Those tests cause real failures,
+  such as damaged, locked and missing files, but no failure was provoked on a
+  real user's data.
 
 ## Dependencies
 
-Four packages: `CommunityToolkit.Mvvm`, `Microsoft.Extensions.DependencyInjection`,
-`Microsoft.Data.Sqlite`, and xUnit for tests only.
+Four packages in the application: `CommunityToolkit.Mvvm`,
+`Microsoft.Extensions.DependencyInjection`, `Microsoft.Data.Sqlite` and
+`System.Security.Cryptography.ProtectedData`. The tests add xUnit and the
+Microsoft test SDK. Versions are pinned by lock files; the full list is in
+`THIRD_PARTY_NOTICES.md`.
 
 `dotnet list package --vulnerable --include-transitive` is clean across all
 projects and **must be re-run after any package change**. `TreatWarningsAsErrors`
@@ -135,6 +142,6 @@ engine actually loaded, currently **3.53.4**. Keep that test.
 
 ## Reporting a problem
 
-This is a personal project with no security contact. If you find something,
-raise it with the repository owner directly, and please do not post working
-details publicly before it is fixed.
+Report it privately through the repository's **Security** tab, as the
+repository's `SECURITY.md` file describes. Please do not open a public issue or
+post working details before it is fixed.

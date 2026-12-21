@@ -1,5 +1,8 @@
 # Why `SAV.Recovery` keeps regressing
 
+> **Historical record, written during the 1.0.0 work.** Kept as it was written.
+> The present tense below is that moment's, not today's.
+
 Written after the fifth independent audit of this area was commissioned, because
 four rounds have now produced the same shape of failure and patching each
 instance has not stopped the next one.

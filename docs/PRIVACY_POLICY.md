@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 1.0.3 · 2026-12-19 (first written for 0.9.0, 2026-12-07)
+Version 1.0.3 · 2026-12-21 (first written for 0.9.0, 2026-12-07)
 
 ## The short version
 
@@ -20,7 +20,9 @@ Everything stays on your machine, in `%LOCALAPPDATA%\SteamAccountVault\`:
 | Your aliases, groups, favourites, colours, notes | Organising your own list. Aliases, groups and notes are encrypted with Windows DPAPI for your Windows account |
 | Steam account names and SteamIDs | Matching your labels to Steam's accounts |
 | Switch history (when, which outcome, verified or not) | The activity view |
-| A backup copy of that database (`accounts.db.bak`) | Recovery if it is lost or damaged |
+| Backup copies of that database: `accounts.db.bak`, the one before it (`accounts.db.bak.1`), and any copy SAV sets aside during a recovery | Recovery if it is lost or damaged |
+| Your settings: language, theme, view, app lock, daily update check (`settings.json`) | Remembering your choices |
+| Downloaded update packages, the newest version seen and a note about an update in progress (`updates\`) | Updating safely |
 | An error log, with identifiers removed before writing | Diagnosing faults |
 
 The backup is of **SAV's own database only**. SAV takes no backup of any Steam
@@ -62,9 +64,10 @@ sent, and no credentials are used. Like any web request, it reveals your IP
 address and the time to GitHub, under GitHub's privacy statement; SAV cannot
 prevent that, and it is why the daily check is off unless you turn it on.
 
-As shipped, a build of SAV may have **no release source configured at all**; it
-then makes no request whatsoever, and Settings says so. Details of what is
-checked and refused are in `UPDATE_SECURITY_DESIGN.md`.
+The release source built into 1.0.3 is `github.com/sav-tools/SteamAccountVault`.
+A build made from the source code with no release source set makes no request
+at all, and Settings says so. Details of what is checked and refused are in
+`UPDATE_SECURITY_DESIGN.md`.
 
 ### The diagnostic report
 

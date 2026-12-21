@@ -1,6 +1,6 @@
 # Threat Model
 
-Version 1.0.0 · 2026-12-18 (first written for 0.9.0, 2026-12-07)
+Version 1.0.3 · 2026-12-21 (first written for 0.9.0, 2026-12-07)
 
 ## What is being protected
 
@@ -11,18 +11,20 @@ account takeover material — is not present. What remains worth protecting:
    invalidate it.
 2. **The user's account list.** Names, aliases and groups are personal data even
    though they are not secrets.
-3. **The integrity of Steam's config files**, which SAV reads and, in an opt-in
-   mode, writes.
+3. **The integrity of Steam's config files**, which SAV reads and never writes.
+4. **The program itself.** Since 1.0.3 SAV can download and install a new
+   version of itself, so what it accepts as an update matters.
 
 ## Assets and where they live
 
 | Asset | Owner | SAV's access |
 |---|---|---|
 | Steam password, Steam Guard secret | Steam / Valve | **none** |
-| Refresh tokens (`ConnectCache`) | Steam | key count only, values never read |
+| Refresh tokens (`ConnectCache`) | Steam | **none** |
 | Machine auth (`ssfn*`) | Steam | **none** |
-| Remembered account list | Steam | read; marker write is opt-in |
+| Remembered account list | Steam | read only |
 | Which account is active | Steam (registry) | read |
+| Which account Steam starts with (`AutoLoginUser`, `RememberPassword`) | Steam (registry) | read/write; the only two Steam values SAV writes |
 | User's labels and groups | SAV | read/write |
 
 ## Attackers considered
@@ -76,15 +78,19 @@ itself and the write was dropped.
 removable drive; UNC is refused. **Reparse-point rejection is now implemented**
 in `SAV.Recovery`: it refuses a path whose file *or any parent directory* is a
 symbolic link, junction or mount point, and tests verify this against real links
-on disk. It applies to the recovery path; the SQLite store itself still relies
-on the local-drive check alone.
+on disk. It applies to recovery and backups; the SQLite store itself still
+relies on the local-drive check alone. The updater refuses its download folder
+if that folder, or SAV's data folder above it, is a link.
 
 ### A6 — A supply-chain compromise in a dependency
 **Capability:** arbitrary code in SAV's process.
 **Mitigation:** four packages only; `dotnet list package --vulnerable
 --include-transitive` is part of the build; NU1903 is a build **error**. This
-caught a real high-severity transitive CVE during development. Not eliminated —
-no lockfile pinning or SBOM yet.
+caught a real high-severity transitive CVE during development. Every package
+version and hash is pinned by a lock file, and test builds, including those on
+GitHub, refuse a package that does not match.
+Not eliminated — a pinned package can still be malicious, and no SBOM is
+published.
 
 ### A7 — Valve changing Steam's behaviour
 **Not an attacker, but the likeliest cause of breakage.** SAV records the client
@@ -94,8 +100,18 @@ without touching the UI or database.
 
 ### A8 — The user's own mistake
 **Mitigation:** refuses to switch while a game runs; never force-closes
-anything; removing an account from SAV cannot affect Steam; destructive actions
-are reversible by simply signing in to Steam again.
+anything. Nothing done to a record in SAV can affect the Steam account. An
+account's record can only be archived, which is reversible. Deleting an
+*Unlinked* record cannot be undone, so SAV asks first.
+
+### A9 — A forged, altered or old update
+**Capability:** control of the network, or of what the release server answers.
+**Mitigation:** an update is accepted only if its description is signed by a key
+built into SAV and the download matches the signed name, size and SHA-256;
+older releases are refused. **Not mitigated:** hiding a new release from you, a
+stolen release key until the pin is replaced, and the first copy you download by
+hand, which SAV cannot check for you. The full design and its limits are in
+`UPDATE_SECURITY_DESIGN.md`.
 
 ## Explicit non-goals
 
@@ -116,7 +132,8 @@ are reversible by simply signing in to Steam again.
 2. The app lock provides no real protection and should not be relied on.
 3. The SQLite store checks for local drives but does not yet reject reparse
    points; only the recovery path does (A5).
-4. Recovery is now exercised against real induced failures on real files, but
+4. Recovery is exercised against real induced failures on temporary files, but
    never against a damaged **Steam** file — by design SAV does not write Steam's
-   files on the default path.
-5. There has been no independent security review.
+   files.
+5. The independent reviews of 1.0.3 read its source code only. They did not run
+   SAV and are not a certification.

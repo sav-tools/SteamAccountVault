@@ -1,5 +1,9 @@
 # Steam Compatibility Research
 
+> **Historical record, 2026-12-06.** Kept as it was written; later work changed some of
+> what it says. For the current state see `KNOWN_LIMITATIONS.md` and
+> `REAL_TEST_RESULTS.md`.
+
 Date: 2026-12-06
 Observed client: Steam bootstrapper 11.23.65.88, **client build 1794536281**
 Host: Windows 11 Pro 10.0.26300

@@ -8,7 +8,8 @@ code, so anything it writes has already passed the parser SAV runs.
 
 > **Keys in use (since 2026-12-20).** Key 1, `08ea01b6ca098fca6ed502b754d901ba`,
 > signs releases; it is passphrase-encrypted on the maintainer's machine.
-> Key 2, `32c4c41d592db29d2e4eba8610a86bbf`, is the backup, kept only offline.
+> Key 2, `32c4c41d592db29d2e4eba8610a86bbf`, is the backup, meant to be kept only
+> offline.
 > Both are pinned in `src/SAV.Updates/ShippedTrust.cs`.
 
 ## Before the first key: decisions for the user
@@ -152,8 +153,8 @@ The values a third party needs to check a release by hand:
 - **Signature line:** `sav-sig/1 <keyId> ECDSA-P256-SHA256-P1363 <base64>`.
 - **keyId:** the hex of the first 16 bytes of the SHA-256 of the
   SubjectPublicKeyInfo (DER).
-- **Pinned public keys:** listed in `src/SAV.Updates/ShippedTrust.cs`, and in
-  the README.
+- **Pinned public keys:** in `src/SAV.Updates/ShippedTrust.cs`. The README lists
+  their key IDs only.
 
 ## The isolated end-to-end test key
 
