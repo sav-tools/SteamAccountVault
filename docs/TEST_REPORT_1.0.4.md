@@ -1,7 +1,7 @@
 # Test report -- SAV 1.0.4
 
 2026-12-23. One Windows 11 computer. Simulated and real-Steam results are kept
-apart, and there is no real-Steam result for this version.
+apart. When this was written there was no real-Steam result for this version.
 
 ## What changed, and so what was tested
 
@@ -23,11 +23,12 @@ whole suite was run again.
 | Recovery grid: damaged, missing and locked database files | 1,152 of 1,152 rows clean |
 | What the finished build ships (`tools/Test-ShippedDependencies.ps1`) | .NET 10.0.16, SQLite 3.55.0, 13 packages and runtime packs with 0 published advisories. The same check fails on 1.0.3, as it should |
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
-| Installer over the released 1.0.3 files, separate test identity | 37 of 37 pass |
+| Installer over the released 1.0.3 files, separate test identity | 42 of 42 pass |
 | In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
 
 The installer test covers a refusal while SAV runs, a normal upgrade, an update
-that fails part-way and puts every old file back, a clean update, and the
+that fails before and one that fails after the renamed .NET file is written
+(both put the old files back and leave no new one), a clean update, and the
 uninstall. The in-app test covers a tampered download, two kinds of failed
 install, and a clean update. In both, the user's real SAV, its data and Steam's
 login settings were compared before and after and had not changed.
@@ -38,10 +39,10 @@ clean-up is taken out, and finds nothing when it is in.
 
 These tests ran on a trial build of the same source, made on the same day.
 
-## Not tested
+## Not tested when this was written
 
 - **Real Steam switches with 1.0.4.** They were made with 1.0.3; see
   `REAL_TEST_RESULTS.md`.
 - **A second Windows user opening the same data.** Covered by simulation only.
 - **Windows 10, a second computer, or a clean Windows installation.**
-- **An update downloaded from GitHub.** Nothing is published yet.
+- **An update downloaded from GitHub.** Not possible before publication.

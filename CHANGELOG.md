@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.4 -- not released yet
+## 1.0.4 -- 2026-12-23
 
 A security maintenance release. It replaces two outdated components inside the
 package. No SAV feature, screen, setting or database format changes, and how

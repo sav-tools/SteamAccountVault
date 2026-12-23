@@ -2,6 +2,11 @@
 
 ## English
 
+**1.0.3 was signed but never published; 1.0.4 replaces it.** The .NET runtime
+and SQLite inside it were out of date. The notes below were written before that
+was found, so they call 1.0.3 the first public release. See
+`docs/RELEASE_NOTES_1.0.4.md`.
+
 **In-app updates, on your terms.** Settings has a new **Updates** card, and the
 sidebar shows a small marker when a new version is available.
 
@@ -58,6 +63,10 @@ unchanged; 1.0.0 to 1.0.3 read each other's files.
 <div dir="rtl" lang="ar">
 
 ## العربية
+
+**وُقِّع الإصدار <span dir="ltr">1.0.3</span> ولم يُنشر، ويحلّ محله <span dir="ltr">1.0.4</span>.** كانت بيئة <span dir="ltr">.NET</span> ومكتبة <span dir="ltr">SQLite</span>
+داخله قديمتين. كُتبت الملاحظات أدناه قبل اكتشاف ذلك، لذلك تصفه بأنه أول إصدار عام.
+راجع <span dir="ltr">`docs/RELEASE_NOTES_1.0.4.md`</span>.
 
 **تحديثات من داخل البرنامج، بقرارك أنت.** في الإعدادات بطاقة جديدة باسم
 **التحديثات**، ويعرض الشريط الجانبي علامة صغيرة عند توفّر إصدار جديد.

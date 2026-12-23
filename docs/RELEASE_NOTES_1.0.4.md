@@ -21,9 +21,9 @@ released.
 remembered sessions are not touched. The database format is unchanged.
 
 **How far this has been tested.** Everything was built and tested on one Windows
-11 machine; no second machine and no Windows 10 system have run it. The real
-Steam switches were made with 1.0.3, not with this version. The code that
-switches accounts is the same. Details: `docs/TEST_REPORT_1.0.4.md`.
+11 machine; no second machine and no Windows 10 system have run it. When
+these files were built, the real Steam switches had been made with 1.0.3, not
+with this version. The code that switches accounts is the same. Details: `docs/TEST_REPORT_1.0.4.md`.
 
 SAV has been able to update itself since 1.0.3. From 1.0.2 or earlier, install
 1.0.4 by hand over it. The installer is not Authenticode-signed, so Windows
@@ -53,7 +53,7 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 جلسات <span dir="ltr">Steam</span> المحفوظة. وصيغة قاعدة البيانات لم تتغيّر.
 
 **مدى الاختبار.** بُني كل شيء واختُبر على جهاز واحد يعمل بنظام <span dir="ltr">Windows 11</span>؛ ولم يُشغَّل
-على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. أُجريت عمليات التبديل الحقيقية في <span dir="ltr">Steam</span> بالإصدار
+على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. وعند بناء هذه الملفات كانت عمليات التبديل الحقيقية في <span dir="ltr">Steam</span> قد أُجريت بالإصدار
 <span dir="ltr">1.0.3</span> وليس بهذا الإصدار، والشيفرة التي تبدّل الحسابات هي نفسها. التفاصيل في
 <span dir="ltr">`docs/TEST_REPORT_1.0.4.md`</span>.
 

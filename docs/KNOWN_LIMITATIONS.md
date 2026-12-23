@@ -14,8 +14,8 @@ Version 1.0.4, 2026-12-23. Read this before relying on SAV.
   read the code and did not run SAV; they are not a security certification.
 - **SAV carries its own .NET runtime and SQLite.** Windows Update does not
   update them; only a new SAV version does. 1.0.4 exists for that reason.
-- **1.0.4 has not switched a real Steam account.** The real switches were made
-  with 1.0.3. The switching code is the same.
+- **When 1.0.4 was built, its real Steam switches had been made with 1.0.3.**
+  The switching code is the same; the .NET runtime and SQLite under it are not.
 - **Steam's own behaviour is outside SAV's control.** See the next section.
 
 ## Steam behaviour SAV cannot change

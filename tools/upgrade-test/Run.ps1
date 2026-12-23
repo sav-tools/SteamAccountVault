@@ -159,6 +159,24 @@ try {
     Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'E  uninstall entry still says 1.0.3'
     Remove-Item -LiteralPath $blocker -Recurse -Force
 
+    # ------------------- G. the same, failing AFTER the renamed file is written
+    # E stops at that very file, so it cannot show that rollback removes it.
+    # Files are packed in name order; WindowsBase.dll comes later. The lock also
+    # stops the copy back of that one (unchanged) file, so the honest record is
+    # "restore-failed" while the folder is in fact the old one.
+    $handle = [IO.File]::Open((Join-Path $testInstall 'WindowsBase.dll'), 'Open', 'Read', 'Read')
+    $before = Get-TreeDigest $testInstall
+    $seen = $false
+    $p = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -PassThru
+    while (-not $p.HasExited) { if (Test-Path -LiteralPath (Join-Path $testInstall $newOnly[0])) { $seen = $true }; Start-Sleep -Milliseconds 20 }
+    $handle.Dispose(); $handle = $null
+    Start-Sleep -Seconds 2
+    Check $seen 'G  the renamed file was written before the failure'
+    Check ($p.ExitCode -eq 5) "G  the failed update says so (exit $($p.ExitCode), 5 expected)"
+    Check ((Get-TreeDigest $testInstall) -eq $before) 'G  program folder byte-identical to before the attempt'
+    Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restore-failed') 'G  the installer recorded "restore-failed"'
+    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'G  uninstall entry still says 1.0.3'
+
     # ------------------------------ F. the same update, with nothing in its way
     $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru
     Start-Sleep -Seconds 2
