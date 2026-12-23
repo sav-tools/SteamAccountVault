@@ -1,6 +1,6 @@
 # Steam Account Vault — User Guide
 
-Version 1.0.3
+Version 1.0.4
 
 ---
 
@@ -232,4 +232,4 @@ When a new version is available, press **Download and install**.
   new package and shows it to you; close SAV and extract it over your copy.
 
 More: [how updates are verified](UPDATE_SECURITY_DESIGN.md) ·
-[release notes](RELEASE_NOTES_1.0.3.md).
+[release notes](RELEASE_NOTES_1.0.4.md).

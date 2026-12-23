@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.3.0" name="SteamAccountVault.app" />
+  <assemblyIdentity version="1.0.4.0" name="SteamAccountVault.app" />
 
   <!-- Per-monitor v2 DPI awareness. Without this the window is bitmap-stretched
        by Windows on a scaled display, which renders the whole UI oversized and

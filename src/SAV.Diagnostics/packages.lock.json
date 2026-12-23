@@ -8,7 +8,7 @@
       "sav.steam": {
         "type": "Project",
         "dependencies": {
-          "SAV.Core": "[1.0.0, )"
+          "SAV.Core": "[1.0.4, )"
         }
       }
     },

@@ -10,6 +10,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <!-- The native SQLite engine, named directly. Microsoft.Data.Sqlite brings
+         3.53.4 through SQLitePCLRaw 3.0.5 (11.0.1 does too), and 3.54.0 fixed
+         ten published CVEs. Remove this line only when the engine that
+         arrives by itself is at least this one: AccountStoreTests asserts the
+         version really loaded, and tools\Test-ShippedDependencies.ps1 asks the
+         DLL in the finished package. -->
+    <PackageReference Include="SQLite" Version="3.55.0" />
     <!-- Windows DPAPI. Not in the base library on .NET; this package is the
          supported way to reach it. -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

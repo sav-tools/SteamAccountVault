@@ -1,0 +1,66 @@
+# SAV 1.0.4 -- release notes
+
+## English
+
+**A security maintenance release.** It replaces two outdated components inside
+SAV. Nothing you see or use changes.
+
+- **.NET runtime 10.0.16** (was 10.0.15). The runtime ships inside SAV, so
+  Windows Update does not update it. This version closes six published security
+  advisories that name it.
+- **SQLite 3.55.0** (was 3.53.4), the library that stores your account list.
+  Version 3.54.0 fixed ten published security problems.
+- **Cleaner upgrades.** An upgrade now removes program files that the new
+  version no longer has. Files you put in the folder yourself are left alone.
+
+No attack on SAV through these components is known. They were found by an
+outside review before 1.0.3 was published, so 1.0.3 was signed but never
+released.
+
+**Your data stays put.** Accounts, groups, notes, settings and Steam's own
+remembered sessions are not touched. The database format is unchanged.
+
+**How far this has been tested.** Everything was built and tested on one Windows
+11 machine; no second machine and no Windows 10 system have run it. The real
+Steam switches were made with 1.0.3, not with this version. The code that
+switches accounts is the same. Details: `docs/TEST_REPORT_1.0.4.md`.
+
+SAV has been able to update itself since 1.0.3. From 1.0.2 or earlier, install
+1.0.4 by hand over it. The installer is not Authenticode-signed, so Windows
+SmartScreen may warn. Verify `SHA256SUMS.txt`.
+
+What 1.0.3 added -- in-app updates and the fixes from two independent reviews --
+is in `docs/RELEASE_NOTES_1.0.3.md`.
+
+<div dir="rtl" lang="ar">
+
+## العربية
+
+**إصدار صيانة أمنية.** يستبدل مكوّنين قديمين داخل <span dir="ltr">SAV</span>. لا يتغيّر أي شيء تراه أو
+تستخدمه.
+
+- **بيئة تشغيل <span dir="ltr">.NET 10.0.16</span>** (كانت <span dir="ltr">10.0.15</span>). تأتي هذه البيئة داخل <span dir="ltr">SAV</span>، لذلك لا
+  يحدّثها <span dir="ltr">Windows Update</span>. يغلق هذا الإصدار ستة تنبيهات أمنية منشورة تخصّها.
+- **<span dir="ltr">SQLite 3.55.0</span>** (كانت <span dir="ltr">3.53.4</span>)، وهي المكتبة التي تحفظ قائمة حساباتك. أصلح
+  إصدارها <span dir="ltr">3.54.0</span> عشر مشكلات أمنية منشورة.
+- **ترقية أنظف.** تزيل الترقية الآن ملفات البرنامج التي لم يعد الإصدار الجديد
+  يحتويها. أما الملفات التي وضعتها أنت في المجلد فتبقى كما هي.
+
+لا يُعرف أي هجوم على <span dir="ltr">SAV</span> عبر هذين المكوّنين. اكتشفتهما مراجعة خارجية قبل نشر
+<span dir="ltr">1.0.3</span>، لذلك وُقِّع ذلك الإصدار ولم يُنشر.
+
+**بياناتك في مكانها.** لا تُمسّ الحسابات أو المجموعات أو الملاحظات أو الإعدادات أو
+جلسات <span dir="ltr">Steam</span> المحفوظة. وصيغة قاعدة البيانات لم تتغيّر.
+
+**مدى الاختبار.** بُني كل شيء واختُبر على جهاز واحد يعمل بنظام <span dir="ltr">Windows 11</span>؛ ولم يُشغَّل
+على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. أُجريت عمليات التبديل الحقيقية في <span dir="ltr">Steam</span> بالإصدار
+<span dir="ltr">1.0.3</span> وليس بهذا الإصدار، والشيفرة التي تبدّل الحسابات هي نفسها. التفاصيل في
+<span dir="ltr">`docs/TEST_REPORT_1.0.4.md`</span>.
+
+يستطيع <span dir="ltr">SAV</span> تحديث نفسه منذ الإصدار <span dir="ltr">1.0.3</span>. إن كان لديك <span dir="ltr">1.0.2</span> أو أقدم فثبّت
+<span dir="ltr">1.0.4</span> يدويًا فوقه. المثبّت غير موقَّع بتوقيع <span dir="ltr">Authenticode</span>، وقد يظهر تحذير
+<span dir="ltr">SmartScreen</span>. تحقّق من <span dir="ltr">`SHA256SUMS.txt`</span>.
+
+ما أضافه الإصدار <span dir="ltr">1.0.3</span> موجود في <span dir="ltr">`docs/RELEASE_NOTES_1.0.3.md`</span>.
+
+</div>

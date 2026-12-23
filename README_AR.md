@@ -6,7 +6,8 @@
 
 إدارة حسابات ستيم المتعددة والتبديل بينها باستخدام **الجلسات المحفوظة في عميل <span dir="ltr">Steam</span> نفسه**، دون أن يطلب البرنامج كلمات المرور أو رموز المصادقة أو رموز <span dir="ltr">Steam Guard</span>.
 
-> **الإصدار <span dir="ltr">1.0.3</span> — أول إصدار عام.** يضيف الإصدار <span dir="ltr">1.0.3</span> تحديثات موقَّعة من داخل
+> **الإصدار <span dir="ltr">1.0.4</span> — إصدار صيانة أمنية.** يحدّث بيئة <span dir="ltr">.NET</span> ومحرك <span dir="ltr">SQLite</span> داخل
+> <span dir="ltr">SAV</span> ولا يغيّر أي ميزة. ومنذ الإصدار <span dir="ltr">1.0.3</span> توجد تحديثات موقَّعة من داخل
 > البرنامج، مصدرها إصدارات هذا المشروع على <span dir="ltr">GitHub</span> (راجع
 > [تصميم التحديث](docs/UPDATE_SECURITY_DESIGN.md)). تبديل الحسابات مبنيّ ومُتحقَّق منه مع عميل <span dir="ltr">Steam</span> الحقيقي —
 > للحسابات المتصلة وغير المتصلة، وبعد إعادة تشغيل <span dir="ltr">Windows</span> وبعد إيقاف التشغيل
@@ -89,7 +90,7 @@
 <div dir="ltr">
 
 ```powershell
-Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
+Get-FileHash .\SAV_v1.0.4_Setup.exe -Algorithm SHA256
 ```
 
 </div>
@@ -180,7 +181,7 @@ Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
 
 ## البناء من المصدر
 
-يلزم <span dir="ltr">.NET 10 SDK</span>. إن كان مُثبَّتًا لحساب المستخدم فقط فلن يكون <span dir="ltr">`dotnet`</span> ضمن
+يلزم <span dir="ltr">.NET 10 SDK</span> بالإصدار <span dir="ltr">10.0.405</span> أو أحدث. إن كان مُثبَّتًا لحساب المستخدم فقط فلن يكون <span dir="ltr">`dotnet`</span> ضمن
 <span dir="ltr">`PATH`</span>:
 
 <div dir="ltr">
@@ -213,7 +214,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 test
 ## الوثائق
 
 - [القيود المعروفة](docs/KNOWN_LIMITATIONS.md) — اقرأ هذه تحديدًا
-- [ملاحظات الإصدار 1.0.3](docs/RELEASE_NOTES_1.0.3.md)، و[تقرير الاختبار](docs/TEST_REPORT_1.0.3.md)، و[تدقيق أمان التحديث](docs/AUDIT_REPORT_1.0.3.md)، و[تقرير الخصوصية](docs/PRIVACY_REPORT_1.0.3.md) (بالإنجليزية)
+- [ملاحظات الإصدار 1.0.4](docs/RELEASE_NOTES_1.0.4.md)، و[تقرير اختبار 1.0.4](docs/TEST_REPORT_1.0.4.md) (بالإنجليزية)
+- للإصدار 1.0.3: [ملاحظات الإصدار](docs/RELEASE_NOTES_1.0.3.md)، و[تقرير الاختبار](docs/TEST_REPORT_1.0.3.md)، و[تدقيق أمان التحديث](docs/AUDIT_REPORT_1.0.3.md)، و[تقرير الخصوصية](docs/PRIVACY_REPORT_1.0.3.md) (بالإنجليزية)
 - [دليل المستخدم بالعربية](docs/USER_GUIDE_AR.md) — خطوات التثبيت والتشغيل والتبديل
 - [لقطات الشاشة](docs/screenshots/README.md) — مرسومة من بيانات تجريبية
 - [تحليل السبب الجذري](docs/ROOT_CAUSE_ANALYSIS.md) — لماذا لم تنجح المحاولات السابقة

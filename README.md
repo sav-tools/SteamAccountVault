@@ -5,8 +5,9 @@
 Manage many Steam accounts and switch between them using **Steam's own
 remembered sessions** — no passwords, no tokens, no Steam Guard codes.
 
-> **Status: 1.0.3, the first public release.** 1.0.3 adds signed in-app
-> updates from this project's GitHub releases (see
+> **Status: 1.0.4, a security maintenance release.** It updates the .NET
+> runtime and the SQLite engine inside SAV and changes no feature. Since 1.0.3
+> SAV has signed in-app updates from this project's GitHub releases (see
 > [the update design](docs/UPDATE_SECURITY_DESIGN.md)). Account switching is built and verified against the real
 > Steam client -- for online and offline accounts, across a Windows restart and
 > a full power-off, and with new accounts added through the official client
@@ -98,7 +99,7 @@ Check a download before you run it, and compare the result with the line for
 that file in `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\SAV_v1.0.3_Setup.exe -Algorithm SHA256
+Get-FileHash .\SAV_v1.0.4_Setup.exe -Algorithm SHA256
 ```
 
 Each release also carries `sav-release.json` and its signature,
@@ -201,7 +202,7 @@ SAV cannot delete a Steam account. An account you do not want to see can be
 
 ## Build from source
 
-The .NET 10 SDK is required. If it was installed user-local, `dotnet` is not on
+The .NET 10 SDK is required, 10.0.405 or later. If it was installed user-local, `dotnet` is not on
 `PATH`:
 
 ```powershell
@@ -234,7 +235,8 @@ the release signature as [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) describes
 
 - [Known limitations](docs/KNOWN_LIMITATIONS.md) — read this one
 - [User guide](docs/USER_GUIDE_EN.md) — installing, switching and updating, step by step
-- [Release notes 1.0.3](docs/RELEASE_NOTES_1.0.3.md), [test report](docs/TEST_REPORT_1.0.3.md), [security audit of the updater](docs/AUDIT_REPORT_1.0.3.md), [privacy report](docs/PRIVACY_REPORT_1.0.3.md)
+- [Release notes 1.0.4](docs/RELEASE_NOTES_1.0.4.md) and [test report 1.0.4](docs/TEST_REPORT_1.0.4.md)
+- For 1.0.3: [release notes](docs/RELEASE_NOTES_1.0.3.md), [test report](docs/TEST_REPORT_1.0.3.md), [security audit of the updater](docs/AUDIT_REPORT_1.0.3.md), [privacy report](docs/PRIVACY_REPORT_1.0.3.md)
 - [Screenshots](docs/screenshots/README.md) — rendered from demo data
 - [Root cause analysis](docs/ROOT_CAUSE_ANALYSIS.md) — why the earlier attempts didn't work
 - [Steam compatibility research](docs/STEAM_COMPATIBILITY_RESEARCH.md)

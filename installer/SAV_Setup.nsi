@@ -362,6 +362,10 @@ Section "Install"
   ; The whole self-contained publish, including the runtime subfolders.
   File /r "${SOURCE}\*.*"
 
+  ; What earlier versions installed and this one does not. After the new files,
+  ; so a failed copy never reaches it; a failed update's rollback copy has them.
+  !include "obsolete-files.nsh"
+
   ; Marks this directory as one the installer created. The uninstaller refuses
   ; to delete anything without it, so its patterns can never run over a folder
   ; it did not make -- not through a stale InstallDir registry value, not

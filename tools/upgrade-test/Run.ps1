@@ -1,6 +1,7 @@
-# 1.0.2 -> 1.0.3 normal upgrade, then uninstall, under the TEST identity
-# (SteamAccountVaultUpdateTest). Installers run silently only, so neither
-# installed build is ever started. The user's real install, data folder,
+# 1.0.3 -> 1.0.4 upgrade, failed update with rollback, and uninstall, under
+# the TEST identity (SteamAccountVaultUpdateTest). Installers run silently
+# only, and update mode uses payloads whose program is a stand-in, so neither
+# real build is ever started. The user's real install, data folder,
 # registry keys and Steam login settings are compared by digest before and
 # after; no value is printed.
 # Run from the user's own PowerShell (it reads and writes HKCU and
@@ -8,10 +9,12 @@
 param([Parameter(Mandatory = $true)][string]$Work)
 $ErrorActionPreference = 'Stop'
 $W = [IO.Path]::GetFullPath($Work)
-$setup102 = Join-Path $W 'Setup-1.0.2-test.exe'
-$setup103 = Join-Path $W 'Setup-1.0.3-test.exe'
-$p102 = Join-Path $W 'p102'
-$p103 = Join-Path $W 'p103'
+$setupOld = Join-Path $W 'Setup-old.exe'
+$setupNew = Join-Path $W 'Setup-new.exe'
+$setupOldU = Join-Path $W 'Setup-old-u.exe'
+$setupNewU = Join-Path $W 'Setup-new-u.exe'
+$pOld = Join-Path $W 'p-old'
+$pNew = Join-Path $W 'p-new'
 $short = 'SteamAccountVaultUpdateTest'
 $testInstall = Join-Path $env:LOCALAPPDATA "Programs\$short"
 $testData = Join-Path $env:LOCALAPPDATA $short
@@ -78,7 +81,7 @@ function Get-RealBaseline {
 function Get-SavPids { @(Get-Process -Name 'SteamAccountVault' -ErrorAction SilentlyContinue | ForEach-Object Id | Sort-Object) -join ',' }
 
 # ------------------------------------------------------------ preconditions
-foreach ($p in @($setup102, $setup103, $p102, $p103)) { if (-not (Test-Path -LiteralPath $p)) { throw "missing $p" } }
+foreach ($p in @($setupOld, $setupNew, $setupOldU, $setupNewU, $pOld, $pNew, "$pOld-u", "$pNew-u")) { if (-not (Test-Path -LiteralPath $p)) { throw "missing $p" } }
 foreach ($p in @($testUninst, $testReg)) { if (Test-Path $p) { throw "test identity key present: $p -- remove it first" } }
 foreach ($p in @($testInstall, $testMenu)) { if (Test-Path -LiteralPath $p) { throw "test identity folder present: $p -- remove it first" } }
 $dataExisted = Test-Path -LiteralPath $testData
@@ -89,33 +92,33 @@ Write-Host ("baseline taken (digests only); real install " + $(if ($realInstall)
 $sentinels = [ordered]@{ 'upgrade-sentinel-accounts.db' = 'stand-in database bytes'; 'upgrade-sentinel-settings.json' = '{"Language":"ar","Theme":"light"}' }
 $handle = $null
 try {
-    # ------------------------------------------------------- A. install 1.0.2
-    $r = Start-Process -FilePath $setup102 -ArgumentList '/S' -Wait -PassThru
-    Check ($r.ExitCode -eq 0) "A  1.0.2 installs silently (exit $($r.ExitCode))"
+    # ------------------------------------------------------- A. install 1.0.3
+    $r = Start-Process -FilePath $setupOld -ArgumentList '/S' -Wait -PassThru
+    Check ($r.ExitCode -eq 0) "A  1.0.3 installs silently (exit $($r.ExitCode))"
     $exe = Join-Path $testInstall 'SteamAccountVault.exe'
-    Check ((Get-Item $exe).VersionInfo.FileVersion -like '1.0.2*') 'A  installed program is 1.0.2'
-    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.2') 'A  uninstall entry says 1.0.2'
+    Check ((Get-Item $exe).VersionInfo.FileVersion -like '1.0.3*') 'A  installed program is 1.0.3'
+    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'A  uninstall entry says 1.0.3'
     Check ((Get-ItemProperty $testUninst).InstallLocation -eq $testInstall) 'A  InstallLocation is the default folder'
-    Check (Test-InstallMatches $p102) 'A  install folder is exactly the 1.0.2 payload'
+    Check (Test-InstallMatches $pOld) 'A  install folder is exactly the 1.0.3 payload'
     New-Item -ItemType Directory -Force -Path $testData | Out-Null
     foreach ($k in $sentinels.Keys) { [IO.File]::WriteAllText((Join-Path $testData $k), $sentinels[$k]) }
 
-    # ------------------------------- B. upgrade refused while 1.0.2 is in use
+    # ------------------------------- B. upgrade refused while 1.0.3 is in use
     $before = Get-TreeDigest $testInstall
     $handle = [IO.File]::Open($exe, 'Open', 'Read', 'Read')
-    $r = Start-Process -FilePath $setup103 -ArgumentList '/S' -Wait -PassThru
+    $r = Start-Process -FilePath $setupNew -ArgumentList '/S' -Wait -PassThru
     $handle.Dispose(); $handle = $null
-    Check ($r.ExitCode -eq 2) "B  1.0.3 refuses while the 1.0.2 program is in use (exit $($r.ExitCode), 2 expected)"
+    Check ($r.ExitCode -eq 2) "B  1.0.4 refuses while the 1.0.3 program is in use (exit $($r.ExitCode), 2 expected)"
     Check ((Get-TreeDigest $testInstall) -eq $before) 'B  install folder unchanged by the refusal'
-    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.2') 'B  uninstall entry still says 1.0.2'
+    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'B  uninstall entry still says 1.0.3'
 
-    # ------------------------------------------- C. normal upgrade to 1.0.3
-    $r = Start-Process -FilePath $setup103 -ArgumentList '/S' -Wait -PassThru
-    Check ($r.ExitCode -eq 0) "C  1.0.3 installs over 1.0.2 (exit $($r.ExitCode))"
-    Check ((Get-Item $exe).VersionInfo.FileVersion -like '1.0.3*') 'C  installed program is 1.0.3'
-    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'C  uninstall entry says 1.0.3'
+    # ------------------------------------------- C. normal upgrade to 1.0.4
+    $r = Start-Process -FilePath $setupNew -ArgumentList '/S' -Wait -PassThru
+    Check ($r.ExitCode -eq 0) "C  1.0.4 installs over 1.0.3 (exit $($r.ExitCode))"
+    Check ((Get-Item $exe).VersionInfo.FileVersion -like '1.0.4*') 'C  installed program is 1.0.4'
+    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.4') 'C  uninstall entry says 1.0.4'
     Check ((Get-ItemProperty $testUninst).InstallLocation -eq $testInstall) 'C  InstallLocation unchanged'
-    Check (Test-InstallMatches $p103) 'C  install folder is exactly the 1.0.3 payload (new files present, nothing stale)'
+    Check (Test-InstallMatches $pNew) 'C  install folder is exactly the 1.0.4 payload (new files present, nothing stale)'
     $ur = (Get-ItemProperty $testReg -ErrorAction SilentlyContinue).UpdateResult
     Check ($null -eq $ur) 'C  a normal install writes no update record'
     Check (Test-Path -LiteralPath (Join-Path $testMenu 'SAV Update Test.lnk')) 'C  Start menu shortcut present'
@@ -131,6 +134,41 @@ try {
     Check (-not (Test-Path -LiteralPath $testMenu)) 'D  Start menu folder removed'
     $ok = $true; foreach ($k in $sentinels.Keys) { $f = Join-Path $testData $k; if (-not (Test-Path -LiteralPath $f) -or [IO.File]::ReadAllText($f) -ne $sentinels[$k]) { $ok = $false } }
     Check $ok 'D  data folder files kept by the uninstall'
+
+    # ------------- E. an update that fails part-way puts every old file back
+    # The released payload's files, and update mode as SAV's updater runs it.
+    # A folder stands where a file only the new version has must go, so that
+    # one write fails after most of the new files are already in.
+    function Get-NewOnly {
+        $have = Get-FileMap $pOld
+        @((Get-FileMap $pNew).Keys | Where-Object { -not $have.ContainsKey($_) } | Sort-Object)
+    }
+    $newOnly = @(Get-NewOnly)
+    Check ($newOnly.Count -gt 0) "E  the new version has files the old one does not ($($newOnly -join ', '))"
+    $r = Start-Process -FilePath $setupOldU -ArgumentList '/S' -Wait -PassThru
+    Check ($r.ExitCode -eq 0 -and (Test-InstallMatches "$pOld-u")) 'E  1.0.3 files installed (stand-in program)'
+    $blocker = Join-Path $testInstall $newOnly[0]
+    New-Item -ItemType Directory -Path $blocker | Out-Null
+    [IO.File]::WriteAllText((Join-Path $blocker 'keep.txt'), 'x')
+    $before = Get-TreeDigest $testInstall
+    $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru
+    Start-Sleep -Seconds 2
+    Check ($r.ExitCode -eq 5) "E  the failed update says so (exit $($r.ExitCode), 5 expected)"
+    Check ((Get-TreeDigest $testInstall) -eq $before) 'E  program folder byte-identical to before the attempt'
+    Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restored') 'E  the installer recorded "restored"'
+    Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'E  uninstall entry still says 1.0.3'
+    Remove-Item -LiteralPath $blocker -Recurse -Force
+
+    # ------------------------------ F. the same update, with nothing in its way
+    $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru
+    Start-Sleep -Seconds 2
+    Check ($r.ExitCode -eq 0) "F  the update installs (exit $($r.ExitCode))"
+    Check (Test-InstallMatches "$pNew-u") 'F  install folder is exactly the 1.0.4 payload (nothing stale)'
+    Check ((Get-ItemProperty $testReg).UpdateResult -eq 'installed:1.0.4') 'F  the installer recorded "installed:1.0.4"'
+    $r = Start-Process -FilePath (Join-Path $testInstall 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+    for ($i = 0; $i -lt 30 -and (Test-Path $testUninst); $i++) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 2
+    Check (-not (Test-Path -LiteralPath $testInstall)) 'F  program folder removed by the uninstall'
 }
 finally {
     if ($handle) { $handle.Dispose() }

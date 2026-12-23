@@ -1,6 +1,6 @@
 # Security
 
-Version 1.0.3 · 2026-12-21 (first written for 0.9.0, 2026-12-07)
+Version 1.0.4 · 2026-12-23 (first written for 0.9.0, 2026-12-07)
 
 ## The one-sentence version
 
@@ -126,8 +126,9 @@ Stated plainly rather than buried:
 
 ## Dependencies
 
-Four packages in the application: `CommunityToolkit.Mvvm`,
-`Microsoft.Extensions.DependencyInjection`, `Microsoft.Data.Sqlite` and
+Five packages in the application: `CommunityToolkit.Mvvm`,
+`Microsoft.Extensions.DependencyInjection`, `Microsoft.Data.Sqlite`, `SQLite`
+(the native engine, named directly since 1.0.4) and
 `System.Security.Cryptography.ProtectedData`. The tests add xUnit and the
 Microsoft test SDK. Versions are pinned by lock files; the full list is in
 `THIRD_PARTY_NOTICES.md`.
@@ -138,7 +139,14 @@ promotes NU1903 to a build error on purpose — that is how a real high-severity
 transitive CVE was caught during development (GHSA-2m69-gcr7-jv3q, vulnerable
 SQLite via `Microsoft.Data.Sqlite 9.0.0`). Note that advisory names **no patched
 package**; the fix is the SQLite engine at 3.50.2+. A test therefore asserts the
-engine actually loaded, currently **3.53.4**. Keep that test.
+engine actually loaded, currently **3.55.0**. Keep that test.
+
+**That command is not enough.** It does not look at the .NET runtime inside a
+self-contained build or at SQLite's own advisories, and it stayed clean over
+1.0.3 while both were out of date. `tools\Test-ShippedDependencies.ps1` checks
+the finished build instead, and `tools\package.ps1` stops when it fails. Before
+a release, also read https://www.sqlite.org/cves.html and the .NET release
+notes, and raise the floors in that script.
 
 ## Reporting a problem
 

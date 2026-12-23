@@ -80,12 +80,13 @@ unless it is a marked test key and the command passes `--allow-test-key`.
 ## Signing a release
 
 1. Build and package as usual: `tools\package.ps1` produces the setup, the
-   portable zip and `SHA256SUMS.txt` in `release\`.
+   portable zip and `SHA256SUMS.txt` in `release\`. It stops if the runtime,
+   the SQLite engine or any shipped package has a published advisory.
 2. Write the release notes in English and Arabic (plain text).
 3. Create the manifest from the files actually built:
 
    ```powershell
-   & $signer manifest --version 1.0.3 --dir release --notes-en notes-en.txt --notes-ar notes-ar.txt
+   & $signer manifest --version <version> --dir release --notes-en notes-en.txt --notes-ar notes-ar.txt
    ```
 
    This hashes each package and writes `release\sav-release.json`. Nothing is
@@ -102,7 +103,7 @@ unless it is a marked test key and the command passes `--allow-test-key`.
    & $signer verify --manifest release\sav-release.json --sig release\sav-release.json.sig `
        --pubkey "<public key 1>" --dir release
    ```
-6. Upload all seven files to the GitHub release `v1.0.3`, unchanged:
+6. Upload all seven files to the GitHub release `v<version>`, unchanged:
    - the setup;
    - the portable zip;
    - the source and documentation zips (`SHA256SUMS.txt` lists them too);
@@ -111,7 +112,8 @@ unless it is a marked test key and the command passes `--allow-test-key`.
    - `sav-release.json.sig`.
 
    Publish it as a normal release, not a draft or pre-release (SAV ignores
-   both). The tag must be exactly `v1.0.3`.
+   both). The tag must be exactly `v<version>`, for example
+   `v1.0.4`, on the commit the files were built from.
 
 Do not edit any file after step 4. Changing the manifest, even one character
 of the notes, breaks the signature. Changing a package breaks its hash.

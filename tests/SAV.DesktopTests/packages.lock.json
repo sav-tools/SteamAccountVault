@@ -91,8 +91,8 @@
       },
       "SQLite": {
         "type": "Transitive",
-        "resolved": "3.53.4",
-        "contentHash": "KN7jeWqgUPeBRe1FlcpZURzxomuKKEKHmBBQfg+Nx7NkY1LjKhzHvH+3ASkNvhayESE34nMBinL9CV21JfPRJw=="
+        "resolved": "3.55.0",
+        "contentHash": "oJtI001kiJdZmmOvWPXnNticFTMMn0rZd3vJBb++LutrGgIHZNb3aSWa2b8M+kJ3u8kloH5df8Uj7rcHh8NfMw=="
       },
       "SQLitePCLRaw.bundle_e_sqlite3": {
         "type": "Transitive",
@@ -170,16 +170,17 @@
       "sav.diagnostics": {
         "type": "Project",
         "dependencies": {
-          "SAV.Core": "[1.0.3, )",
-          "SAV.Steam": "[1.0.3, )"
+          "SAV.Core": "[1.0.4, )",
+          "SAV.Steam": "[1.0.4, )"
         }
       },
       "sav.infrastructure": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[11.0.0, )",
-          "SAV.Core": "[1.0.3, )",
-          "SAV.Recovery": "[1.0.3, )"
+          "SAV.Core": "[1.0.4, )",
+          "SAV.Recovery": "[1.0.4, )",
+          "SQLite": "[3.55.0, )"
         }
       },
       "sav.localization": {
@@ -194,7 +195,7 @@
       "sav.steam": {
         "type": "Project",
         "dependencies": {
-          "SAV.Core": "[1.0.3, )"
+          "SAV.Core": "[1.0.4, )"
         }
       },
       "sav.updates": {
@@ -205,22 +206,22 @@
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.0, )",
-          "SAV.Core": "[1.0.3, )",
-          "SAV.Diagnostics": "[1.0.3, )",
-          "SAV.Infrastructure": "[1.0.3, )",
-          "SAV.Localization": "[1.0.3, )",
-          "SAV.Recovery": "[1.0.3, )",
-          "SAV.Security": "[1.0.3, )",
-          "SAV.Steam": "[1.0.3, )",
-          "SAV.Updates": "[1.0.3, )"
+          "SAV.Core": "[1.0.4, )",
+          "SAV.Diagnostics": "[1.0.4, )",
+          "SAV.Infrastructure": "[1.0.4, )",
+          "SAV.Localization": "[1.0.4, )",
+          "SAV.Recovery": "[1.0.4, )",
+          "SAV.Security": "[1.0.4, )",
+          "SAV.Steam": "[1.0.4, )",
+          "SAV.Updates": "[1.0.4, )"
         }
       }
     },
     "net10.0-windows10.0.26100/win-x64": {
       "SQLite": {
         "type": "Transitive",
-        "resolved": "3.53.4",
-        "contentHash": "KN7jeWqgUPeBRe1FlcpZURzxomuKKEKHmBBQfg+Nx7NkY1LjKhzHvH+3ASkNvhayESE34nMBinL9CV21JfPRJw=="
+        "resolved": "3.55.0",
+        "contentHash": "oJtI001kiJdZmmOvWPXnNticFTMMn0rZd3vJBb++LutrGgIHZNb3aSWa2b8M+kJ3u8kloH5df8Uj7rcHh8NfMw=="
       }
     }
   }

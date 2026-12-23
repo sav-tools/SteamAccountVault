@@ -29,7 +29,7 @@ Set-Content .git\hooks\pre-commit "#!/bin/sh`npowershell -NoProfile -ExecutionPo
 
 ## Building and testing
 
-Requirements: Windows 10/11, the .NET 10 SDK.
+Requirements: Windows 10/11, the .NET 10 SDK, 10.0.405 or later (`global.json`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 test

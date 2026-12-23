@@ -17,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.3',
+    [string]$Version = '1.0.4',
     [switch]$SkipPublish,
     [switch]$SkipInstaller
 )
@@ -79,6 +79,14 @@ try {
         throw "version mismatch: -Version says '$Version' but the built executable reports '$builtVersion'. Update Directory.Build.props, or pass the matching -Version."
     }
     Write-Host "version     : $Version (executable reports $builtVersion)" -ForegroundColor Cyan
+
+    # What is really inside the build: runtime and SQLite versions, and every
+    # shipped package and runtime pack against the published advisories.
+    # `dotnet list package --vulnerable` sees neither the runtime of a
+    # self-contained build nor the SQLite engine; 1.0.3 passed it with both out
+    # of date.
+    & (Join-Path $root 'tools/Test-ShippedDependencies.ps1') -Path $publish
+    if ($LASTEXITCODE -ne 0) { throw 'the shipped dependency check failed; no release cut' }
 
     # ------------------------------------------------------- public tree
     # The source and documentation zips, and the documents inside the
@@ -197,6 +205,12 @@ try {
             $mlines += ('RMDir "$INSTDIR\' + $d.FullName.Substring($stageFull.Length + 1) + '"')
         }
         [IO.File]::WriteAllLines($manifest, $mlines, (New-Object Text.UTF8Encoding $false))
+        # A path cannot be both shipped and deleted as obsolete.
+        foreach ($line in Get-Content -LiteralPath (Join-Path $root 'installer\obsolete-files.nsh')) {
+            if ($line -match '^Delete "\$INSTDIR\\(.+)"$' -and (Test-Path -LiteralPath (Join-Path $portableStage $Matches[1]))) {
+                throw "installer\obsolete-files.nsh deletes a file this build ships: $($Matches[1])"
+            }
+        }
         # The same paths again, for an update's rollback: anything this build
         # installs that the previous version did not have is removed when a
         # failed update puts the previous files back.

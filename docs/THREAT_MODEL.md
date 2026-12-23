@@ -1,6 +1,6 @@
 # Threat Model
 
-Version 1.0.3 · 2026-12-21 (first written for 0.9.0, 2026-12-07)
+Version 1.0.4 · 2026-12-23 (first written for 0.9.0, 2026-12-07)
 
 ## What is being protected
 

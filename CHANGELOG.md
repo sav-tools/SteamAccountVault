@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.4 -- not released yet
+
+A security maintenance release. It replaces two outdated components inside the
+package. No SAV feature, screen, setting or database format changes, and how
+SAV switches accounts is untouched. 1.0.3 was signed but never published.
+
+### Security
+- **.NET runtime 10.0.15 to 10.0.16.** The runtime ships inside SAV, so
+  Windows Update does not fix it. 10.0.16 closes six advisories that name the
+  runtime SAV ships. Most closely related to what SAV does: two
+  denial-of-service bugs in reading JSON, which SAV does with GitHub's answer
+  to an update check (size-limited, over HTTPS, from approved hosts only).
+- **SQLite 3.53.4 to 3.55.0.** 3.54.0 fixed ten published CVEs. They need a
+  crafted database file or hostile SQL, and SAV opens only its own database
+  and backups.
+- No attack on SAV through any of these is known. An outside review found the
+  outdated versions before 1.0.3 was published.
+
+### Fixed
+- **An upgrade removes program files the new version no longer has.** One
+  runtime file carries its build number in its name. Without this, the old one
+  would have stayed in the program folder, also after uninstalling.
+
+### Changed -- for maintainers
+- `tools/Test-ShippedDependencies.ps1` inspects the finished build: the runtime
+  version, the SQLite engine (by asking the DLL itself), and every shipped
+  package and runtime pack against GitHub's advisory database.
+  `tools/package.ps1` stops if it fails. The usual NuGet check saw neither of
+  the two problems above.
+- `global.json` refuses an SDK older than 10.0.405, which carries 10.0.16.
+- The upgrade test starts from the released 1.0.3 files and also covers a
+  failed update with rollback.
+
 ## 1.0.3 -- 2026-12-21
 
 In-app updates, built so that nothing is downloaded or installed without the

@@ -1,6 +1,6 @@
 # Known Limitations
 
-Version 1.0.3, 2026-12-21. Read this before relying on SAV.
+Version 1.0.4, 2026-12-23. Read this before relying on SAV.
 
 ## The short list
 
@@ -12,6 +12,10 @@ Version 1.0.3, 2026-12-21. Read this before relying on SAV.
 - **Reviewed, not certified.** Independent reviews of the 1.0.3 source code were
   made before release and their findings fixed (`AUDIT_REPORT_1.0.3.md`). They
   read the code and did not run SAV; they are not a security certification.
+- **SAV carries its own .NET runtime and SQLite.** Windows Update does not
+  update them; only a new SAV version does. 1.0.4 exists for that reason.
+- **1.0.4 has not switched a real Steam account.** The real switches were made
+  with 1.0.3. The switching code is the same.
 - **Steam's own behaviour is outside SAV's control.** See the next section.
 
 ## Steam behaviour SAV cannot change

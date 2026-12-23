@@ -1774,9 +1774,9 @@ public sealed class AccountStore : IDisposable
     }
 
     /// <summary>
-    /// The SQLite engine version actually loaded at runtime. Asserted by a test
-    /// against CVE-2025-6965, whose fix is an engine version (3.50.2+) rather
-    /// than a package version, so the package number alone proves nothing.
+    /// The SQLite engine version actually loaded at runtime. Asserted by a
+    /// test, because SQLite's security fixes are engine versions rather than
+    /// package versions, so the package number alone proves nothing.
     /// </summary>
     public string SqliteEngineVersion()
     {

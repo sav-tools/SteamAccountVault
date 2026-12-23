@@ -392,7 +392,7 @@ public sealed class AccountStoreTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public void The_embedded_sqlite_engine_is_patched_against_CVE_2025_6965()
+    public void The_embedded_sqlite_engine_has_the_published_security_fixes()
     {
         // GHSA-2m69-gcr7-jv3q / CVE-2025-6965 (high, numeric truncation leading
         // to memory corruption) affects SQLitePCLRaw.lib.e_sqlite3 <= 2.1.11.
@@ -401,13 +401,17 @@ public sealed class AccountStoreTests(ITestOutputHelper output) : IDisposable
         // therefore not evidence, so this asserts the engine the code really
         // loads. Microsoft.Data.Sqlite 9.0.0 pulled a vulnerable 2.1.10 and the
         // build refused it, which is how this was caught.
+        //
+        // Raised to 3.54.0 for 1.0.4: that release fixed ten more CVEs, and
+        // no NuGet advisory names a package for any of them, so the package
+        // audit stayed green over the affected 3.53.4.
         var version = Store().SqliteEngineVersion();
         output.WriteLine($"embedded SQLite engine: {version}");
 
         var parts = version.Split('.').Select(int.Parse).ToArray();
         var actual = (parts[0], parts[1], parts.Length > 2 ? parts[2] : 0);
-        Assert.True(actual.CompareTo((3, 50, 2)) >= 0,
-            $"SQLite {version} is older than 3.50.2 and remains vulnerable to CVE-2025-6965.");
+        Assert.True(actual.CompareTo((3, 54, 0)) >= 0,
+            $"SQLite {version} is older than 3.54.0 and lacks published security fixes.");
     }
 
     [Fact]

@@ -1,13 +1,27 @@
-# Builds two TEST-IDENTITY installers for the 1.0.2 -> 1.0.3 normal-upgrade test:
-#   1.0.2: the v1.0.2 tag's installer script, with only APPNAME and SHORTNAME
-#          changed, over the released 1.0.2 portable payload;
-#   1.0.3: the current installer script with /DSHORTNAME /DAPPNAME, over the
-#          release candidate's portable payload, with the RC's own generated
-#          uninstall and rollback lists.
+# Builds the TEST-IDENTITY installers for the 1.0.3 -> 1.0.4 upgrade test:
+#   old: the released 1.0.3's own installer script (from -OldRef) over the
+#        RELEASED 1.0.3 portable payload (-OldZip);
+#   new: the current installer script over the candidate's portable payload
+#        (-NewZip), with the candidate's own generated lists.
+# The old payload must be the released file, not a rebuild: 1.0.4 changes the
+# .NET runtime, one runtime file carries its build number in its name, and two
+# builds made with the same SDK can never show what an upgrade leaves behind.
+#
+# A second pair (old-u, new-u) is identical except that the program itself is
+# a stand-in that does nothing. Update mode starts the program when it is
+# done, and a released build started here would open the user's real data.
+#
 # Touches no registry and nothing under %LOCALAPPDATA%; writes only to -Work.
-# Needs release\v1.0.2\ and release\v1.0.3\ (the portable zips) and NSIS in
-# .tools\. Then run Run.ps1 -Work <same folder> from a normal PowerShell.
-param([Parameter(Mandatory = $true)][string]$Work)
+# Needs NSIS in .tools\. Then run Run.ps1 -Work <same folder> from a normal
+# PowerShell.
+param(
+    [Parameter(Mandatory = $true)][string]$Work,
+    [Parameter(Mandatory = $true)][string]$OldZip,
+    [Parameter(Mandatory = $true)][string]$NewZip,
+    [string]$OldRef = 'v1.0.3',
+    [string]$OldVersion = '1.0.3',
+    [string]$NewVersion = '1.0.4'
+)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $W = [IO.Path]::GetFullPath($Work)
@@ -27,44 +41,55 @@ function New-Tree([string]$ref, [string]$dir) {
     [IO.Compression.ZipFile]::ExtractToDirectory($z, $dir)
     return (Join-Path $dir 'installer')
 }
-
-function Write-Lists([string]$payload, [string]$dir) {
+function Write-List([string]$payload, [string]$file, [string]$fileLine, [string]$dirLine) {
     $full = (Resolve-Path $payload).Path
     $m = @('; generated for the upgrade test')
-    foreach ($f in Get-ChildItem -LiteralPath $full -Recurse -File) { $m += ('Delete "$INSTDIR\' + $f.FullName.Substring($full.Length + 1) + '"') }
-    foreach ($d in (Get-ChildItem -LiteralPath $full -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending)) { $m += ('RMDir "$INSTDIR\' + $d.FullName.Substring($full.Length + 1) + '"') }
-    [IO.File]::WriteAllLines((Join-Path $dir 'uninstall-files.nsh'), $m, (New-Object Text.UTF8Encoding $false))
+    foreach ($f in Get-ChildItem -LiteralPath $full -Recurse -File) { $m += ($fileLine -f $f.FullName.Substring($full.Length + 1)) }
+    foreach ($d in (Get-ChildItem -LiteralPath $full -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending)) { $m += ($dirLine -f $d.FullName.Substring($full.Length + 1)) }
+    [IO.File]::WriteAllLines($file, $m, (New-Object Text.UTF8Encoding $false))
+}
+function New-Setup([string]$version, [string]$payload, [string]$scriptDir, [string]$name) {
+    $out = Join-Path $W $name
+    & $makensis "/DVERSION=$version" "/DSOURCE=$payload" "/DOUTFILE=$out" "/DSHORTNAME=$short" "/DAPPNAME=$appName" (Join-Path $scriptDir 'SAV_Setup.nsi') | Out-Null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "$name build failed" }
+    '{0}: {1:N0} bytes, payload {2} files' -f $name, (Get-Item $out).Length, @(Get-ChildItem $payload -Recurse -File).Count
 }
 
-# ---- 1.0.2 test installer
-$p102 = Join-Path $W 'p102'
-[IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $repo 'release\v1.0.2\SAV_v1.0.2_Portable_win-x64.zip'), $p102)
-$s102 = New-Tree 'v1.0.2' (Join-Path $W 't102')
-$nsi = [IO.File]::ReadAllText((Join-Path $s102 'SAV_Setup.nsi'))
-foreach ($pair in @(@('!define APPNAME     "Steam Account Vault"', "!define APPNAME     `"$appName`""),
-                    @('!define SHORTNAME   "SteamAccountVault"', "!define SHORTNAME   `"$short`""))) {
-    $n = ([regex]::Matches($nsi, [regex]::Escape($pair[0]))).Count
-    if ($n -ne 1) { throw "anchor found $n times: $($pair[0])" }
-    $nsi = $nsi.Replace($pair[0], $pair[1])
+$pOld = Join-Path $W 'p-old'; [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $OldZip).Path, $pOld)
+$pNew = Join-Path $W 'p-new'; [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $NewZip).Path, $pNew)
+foreach ($pair in @(@($pOld, $OldVersion), @($pNew, $NewVersion))) {
+    $v = (Get-Item (Join-Path $pair[0] 'SteamAccountVault.exe')).VersionInfo.FileVersion
+    if ($v -notlike "$($pair[1])*") { throw "$($pair[0]) holds $v, not $($pair[1])" }
 }
-[IO.File]::WriteAllText((Join-Path $s102 'SAV_Setup.nsi'), $nsi, (New-Object Text.UTF8Encoding $false))
-Write-Lists $p102 $s102
-$setup102 = Join-Path $W 'Setup-1.0.2-test.exe'
-& $makensis "/DVERSION=1.0.2" "/DSOURCE=$p102" "/DOUTFILE=$setup102" (Join-Path $s102 'SAV_Setup.nsi') | Out-Null
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup102)) { throw '1.0.2 test installer build failed' }
-
-# ---- 1.0.3 test installer (current script, RC payload and RC-generated lists)
-$p103 = Join-Path $W 'p103'
-[IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $repo 'release\v1.0.3\SAV_v1.0.3_Portable_win-x64.zip'), $p103)
-$s103 = New-Tree 'HEAD' (Join-Path $W 't103')
-Copy-Item (Join-Path $repo 'installer\rollback-prune.nsh') $s103
-Write-Lists $p103 $s103
+$sOld = New-Tree $OldRef (Join-Path $W 't-old')
+$sNew = New-Tree 'HEAD' (Join-Path $W 't-new')
+$del = 'Delete "$INSTDIR\{0}"'; $rmd = 'RMDir "$INSTDIR\{0}"'
+$prf = '!insertmacro PruneIfNew "{0}"'; $prd = '!insertmacro PruneDirIfNew "{0}"'
+Write-List $pOld (Join-Path $sOld 'uninstall-files.nsh') $del $rmd
+Write-List $pOld (Join-Path $sOld 'rollback-prune.nsh') $prf $prd
+Write-List $pNew (Join-Path $sNew 'uninstall-files.nsh') $del $rmd
+Copy-Item (Join-Path $repo 'installer\rollback-prune.nsh') $sNew
 $rcList = Get-Content (Join-Path $repo 'installer\uninstall-files.nsh') | Where-Object { $_ -notmatch '^;' } | Sort-Object
-$myList = Get-Content (Join-Path $s103 'uninstall-files.nsh') | Where-Object { $_ -notmatch '^;' } | Sort-Object
-if (Compare-Object $rcList $myList) { throw 'the RC uninstall list does not match the RC payload' }
-$setup103 = Join-Path $W 'Setup-1.0.3-test.exe'
-& $makensis "/DVERSION=1.0.3" "/DSOURCE=$p103" "/DOUTFILE=$setup103" "/DSHORTNAME=$short" "/DAPPNAME=$appName" (Join-Path $s103 'SAV_Setup.nsi') | Out-Null
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup103)) { throw '1.0.3 test installer build failed' }
+$myList = Get-Content (Join-Path $sNew 'uninstall-files.nsh') | Where-Object { $_ -notmatch '^;' } | Sort-Object
+if (Compare-Object $rcList $myList) { throw 'the candidate uninstall list does not match the candidate payload' }
 
-'built: {0} ({1:N0} bytes), {2} ({3:N0} bytes)' -f (Split-Path $setup102 -Leaf), (Get-Item $setup102).Length, (Split-Path $setup103 -Leaf), (Get-Item $setup103).Length
-'payload files: 1.0.2 {0}, 1.0.3 {1}' -f @(Get-ChildItem $p102 -Recurse -File).Count, @(Get-ChildItem $p103 -Recurse -File).Count
+New-Setup $OldVersion $pOld $sOld 'Setup-old.exe'
+New-Setup $NewVersion $pNew $sNew 'Setup-new.exe'
+
+# The stand-in program: a silent NSIS file that starts and ends.
+foreach ($k in 'old', 'new') {
+    $nsi = Join-Path $W "standin-$k.nsi"; $exe = Join-Path $W "standin-$k.exe"
+    [IO.File]::WriteAllText($nsi, "Name `"stand-in $k`"`r`nOutFile `"$exe`"`r`nSilentInstall silent`r`nRequestExecutionLevel user`r`nSection`r`nSectionEnd`r`n")
+    & $makensis $nsi | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'stand-in build failed' }
+    $p = Join-Path $W "p-$k-u"
+    Copy-Item -LiteralPath (Join-Path $W "p-$k") -Destination $p -Recurse
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $p 'SteamAccountVault.exe') -Force
+}
+New-Setup $OldVersion (Join-Path $W 'p-old-u') $sOld 'Setup-old-u.exe'
+New-Setup $NewVersion (Join-Path $W 'p-new-u') $sNew 'Setup-new-u.exe'
+
+$o = Get-ChildItem $pOld -Recurse -File | ForEach-Object { $_.FullName.Substring($pOld.Length + 1) }
+$n = Get-ChildItem $pNew -Recurse -File | ForEach-Object { $_.FullName.Substring($pNew.Length + 1) }
+'only in old: ' + ((@($o | Where-Object { $n -notcontains $_ })) -join ', ')
+'only in new: ' + ((@($n | Where-Object { $o -notcontains $_ })) -join ', ')

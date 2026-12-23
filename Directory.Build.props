@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Company>sav-tools</Company>
     <Authors>sav-tools</Authors>
     <Copyright>Copyright (c) 2026 sav-tools</Copyright>

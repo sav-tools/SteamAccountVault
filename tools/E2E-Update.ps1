@@ -1,7 +1,8 @@
 # End-to-end update test in an ISOLATED test identity.
 #
 # Builds two test-identity versions of SAV (1.0.3 and 1.0.4) from the
-# COMMITTED tree, signs 1.0.4 with a throwaway test key, installs 1.0.3 under
+# COMMITTED tree (or 1.0.3 from -OldRef, the released code, with the SDK it
+# was released with: -OldSdk 10.0.404), signs 1.0.4 with a throwaway test key, installs 1.0.3 under
 # its own name, folder, registry keys and data folder, and lets the test build
 # update itself through the real card commands and the real installer.
 #
@@ -28,6 +29,8 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('build', 'run')][string]$Stage,
     [Parameter(Mandatory = $true)][string]$Work,
+    [string]$OldRef = 'HEAD',
+    [string]$OldSdk = '',
     [switch]$KeepFolder
 )
 
@@ -64,6 +67,20 @@ if ($Stage -eq 'build') {
     $commit = (& git -C $root rev-parse --short HEAD)
     Note "building commit $commit in a temporary folder"
 
+    # The old version's tree: its own code and its own installer script.
+    $newSrc = $src
+    $oldSrc = $src
+    if ($OldRef -ne 'HEAD') {
+        $oldSrc = Join-Path $T 'src-old'
+        & git -C $root archive --format=zip -o (Join-Path $T 'src-old.zip') $OldRef
+        if ($LASTEXITCODE -ne 0) { throw "cannot archive $OldRef" }
+        Expand-Archive -LiteralPath (Join-Path $T 'src-old.zip') -DestinationPath $oldSrc
+        Note "old version built from $(& git -C $root rev-parse --short "$OldRef^{commit}"), SDK $(if ($OldSdk) { $OldSdk } else { 'as for the new one' })"
+        # dotnet reads global.json from the current folder, so the publish
+        # below runs from inside each tree.
+        if ($OldSdk) { [IO.File]::WriteAllText((Join-Path $oldSrc 'global.json'), '{ "sdk": { "version": "' + $OldSdk + '", "rollForward": "disable" } }') }
+    }
+
     & $dotnet build (Join-Path $src 'tools\SAV.ReleaseSigner') -c Release --nologo -v q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'signer build failed' }
     $signer = Join-Path $src 'tools\SAV.ReleaseSigner\bin\Release\net10.0-windows\sav-release-signer.exe'
@@ -77,10 +94,12 @@ if ($Stage -eq 'build') {
     & $signer test-trust --key $key --releases $releases --out $trust | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'test trust generation failed' }
 
-    function Build-TestVersion([string]$v) {
+    function Build-TestVersion([string]$v, [string]$src) {
         $out = Join-Path $T "publish-$v"
+        Push-Location $src
         & $dotnet publish (Join-Path $src 'src\SAV.Desktop\SAV.Desktop.csproj') -c Release -r win-x64 --self-contained true `
             -p:DebugType=none -p:SavTestIdentity=true "-p:SavTestTrustFile=$trust" "-p:Version=$v" -o $out --nologo -v q | Out-Null
+        Pop-Location
         if ($LASTEXITCODE -ne 0) { throw "publish $v failed" }
         $product = (Get-Item (Join-Path $out 'SteamAccountVault.exe')).VersionInfo.ProductName
         if ($product -notlike '*TEST BUILD*') { throw "build $v is not a test-identity build" }
@@ -109,8 +128,12 @@ if ($Stage -eq 'build') {
         Compress-Archive -Path "$out\*" -DestinationPath $zip
         return $setup
     }
-    $oldSetup = Build-TestVersion '1.0.3'
-    $newSetup = Build-TestVersion '1.0.4'
+    $oldSetup = Build-TestVersion '1.0.3' $oldSrc
+    $newSetup = Build-TestVersion '1.0.4' $newSrc
+    foreach ($v in '1.0.3', '1.0.4') {
+        $rc = Get-Content (Join-Path $T "publish-$v\SteamAccountVault.runtimeconfig.json") -Raw | ConvertFrom-Json
+        Note "test build $v runs on .NET $(@($rc.runtimeOptions.includedFrameworks)[0].version)"
+    }
 
     # Publish 1.0.4 as a signed release in the local release folder.
     $rel = Join-Path $releases 'v1.0.4'; New-Item -ItemType Directory -Force -Path $rel | Out-Null
