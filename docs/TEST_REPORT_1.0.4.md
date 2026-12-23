@@ -7,7 +7,7 @@ apart. When this was written there was no real-Steam result for this version.
 
 1.0.4 replaces the .NET runtime (10.0.15 to 10.0.16) and SQLite (3.53.4 to
 3.55.0), and makes the installer delete program files that a new version no
-longer has. No code that switches accounts, encrypts data, recovers a database
+longer has and put back every file after a failed update. No code that switches accounts, encrypts data, recovers a database
 or checks an update was changed. All of it runs on the new components, so the
 whole suite was run again.
 
@@ -37,7 +37,13 @@ One .NET file has its build number in its name, so it changes with every
 runtime update. The upgrade test finds the old one left behind when the new
 clean-up is taken out, and finds nothing when it is in.
 
-These tests ran on a trial build of the same source, made on the same day.
+The late failure found a fault that 1.0.3's installer also has: the rest of the
+language folder being written stayed on the new version, 11 files, even when the
+lock was gone before the last retry. It is fixed, and the test was seen to fail
+without the fix. Both update tests were run again after it.
+
+The unit tests, the PowerShell suite and the recovery grid ran before that
+installer fix. They do not use the installer.
 
 ## Not tested when this was written
 

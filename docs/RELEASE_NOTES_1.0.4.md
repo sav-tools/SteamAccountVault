@@ -12,6 +12,8 @@ SAV. Nothing you see or use changes.
   Version 3.54.0 fixed ten published security problems.
 - **Cleaner upgrades.** An upgrade now removes program files that the new
   version no longer has. Files you put in the folder yourself are left alone.
+- **Safer failed updates.** If an update fails part-way, every old file is put
+  back. Before, up to one language folder could stay on the new version.
 
 No attack on SAV through these components is known. They were found by an
 outside review before 1.0.3 was published, so 1.0.3 was signed but never
@@ -45,6 +47,8 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
   إصدارها <span dir="ltr">3.54.0</span> عشر مشكلات أمنية منشورة.
 - **ترقية أنظف.** تزيل الترقية الآن ملفات البرنامج التي لم يعد الإصدار الجديد
   يحتويها. أما الملفات التي وضعتها أنت في المجلد فتبقى كما هي.
+- **تحديث فاشل أكثر أمانًا.** إذا فشل التحديث في منتصفه تعود كل الملفات القديمة إلى
+  مكانها. كان من الممكن سابقًا أن يبقى مجلد لغة واحد على الإصدار الجديد.
 
 لا يُعرف أي هجوم على <span dir="ltr">SAV</span> عبر هذين المكوّنين. اكتشفتهما مراجعة خارجية قبل نشر
 <span dir="ltr">1.0.3</span>، لذلك وُقِّع ذلك الإصدار ولم يُنشر.

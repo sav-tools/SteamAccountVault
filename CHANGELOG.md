@@ -22,6 +22,10 @@ SAV switches accounts is untouched. 1.0.3 was signed but never published.
 - **An upgrade removes program files the new version no longer has.** One
   runtime file carries its build number in its name. Without this, the old one
   would have stayed in the program folder, also after uninstalling.
+- **A failed update puts back every old file.** When an update failed while
+  writing one of the language folders, the other files in that folder stayed on
+  the new version. SAV recorded that the restore had failed, but the folder was
+  a mix of two versions. 1.0.3's installer has this fault.
 
 ### Changed -- for maintainers
 - `tools/Test-ShippedDependencies.ps1` inspects the finished build: the runtime

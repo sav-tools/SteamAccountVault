@@ -161,10 +161,11 @@ try {
 
     # ------------------- G. the same, failing AFTER the renamed file is written
     # E stops at that very file, so it cannot show that rollback removes it.
-    # Files are packed in name order; WindowsBase.dll comes later. The lock also
-    # stops the copy back of that one (unchanged) file, so the honest record is
-    # "restore-failed" while the folder is in fact the old one.
-    $handle = [IO.File]::Open((Join-Path $testInstall 'WindowsBase.dll'), 'Open', 'Read', 'Read')
+    # The installer packs the top folder first (capitals before lower case), then
+    # the language folders; zh-Hant is the last of them. The lock also stops the
+    # copy back of that one file, so the honest record is "restore-failed" while
+    # the folder is in fact the old one.
+    $handle = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read')
     $before = Get-TreeDigest $testInstall
     $seen = $false
     $p = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -PassThru

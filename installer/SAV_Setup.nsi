@@ -287,6 +287,10 @@ Function .onInstFailed
       ; times before recording that the restore failed.
       StrCpy $R5 "restored"
       StrCpy $R4 0
+      ; Step out of the folder the failed File was writing to. While it is this
+      ; process's current directory, the copy back fails for that whole folder,
+      ; on every try, even after the lock that caused the failure is gone.
+      SetOutPath "$INSTDIR"
       failed_restore_try:
       ClearErrors
       CopyFiles /SILENT "$PLUGINSDIR\rollback\*.*" "$INSTDIR"
