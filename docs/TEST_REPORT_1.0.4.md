@@ -71,6 +71,12 @@ fixed here, in the installer only:
    held open and could not be copied. It now compares the bytes. A file it cannot
    read counts as not put back.
 
+While fixing these, reading the code showed a third, in the same place. The setup keeps
+its copy of the old version in the temporary folder. If something deleted that copy
+after the failure, the setup took the old files for its own, **deleted them, and said
+the old version was back**. It now remembers which files were there before. One whose
+copy is gone is left alone and counts as not put back.
+
 Two display faults are fixed as well. Both were in 1.0.3:
 
 1. When a record in SAV's own database was damaged, the warning over the
@@ -98,7 +104,7 @@ with the old layout. The screens were also looked at in both languages.
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
 | Installer over the released 1.0.3 files, separate test identity | 82 of 82 pass |
 | In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
-| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 124 of 124 pass, with Smart App Control turned off there |
+| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 133 of 133 pass, with Smart App Control turned off there |
 | Hostile input against the shipped files, in Windows Sandbox | 84 of 84 pass |
 | SAV's database code killed 20 times while removing old text (`tools/security-test`) | 20 of 20 recovered, 451 of 451 checks pass |
 | Two real Windows users in Windows Sandbox | 56 of 56 pass |
@@ -152,7 +158,9 @@ no longer be examined, and with a first install that has to remove its files aga
 through a link: nothing was touched there either. A replaced file with the old size
 and date but other content, and one that could not be read, were both reported as not
 put back. Each time the setup worked again once the cause was gone. The old content
-under another date counted as put back. The setup of `1dd9b8f` fails the cases that
+under another date counted as put back. With the setup's copy of 1.0.3 deleted, all of
+it or one file, no file that was there before was deleted and each was reported; the
+setup before this fix (`3ba8e19`) deletes them. The setup of `1dd9b8f` fails the cases that
 matter here: it writes through the links, says the old version is back, and accepts
 the file with other content.
 

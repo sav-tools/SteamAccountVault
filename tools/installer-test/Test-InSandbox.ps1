@@ -662,6 +662,30 @@ try {
             Check (Test-Repaired) "17$case running the setup again repairs it"
         }
     }
+
+    # i. all copies of 1.0.3 are gone (a clean-up of the temporary folder, say)
+    # j. one copy is gone, of a file that had been replaced
+    # A file that was there before must not be deleted then, nor called put back.
+    foreach ($case in 'i', 'j') {
+        Install-Old; $oldNames = @(Get-ChildItem -LiteralPath $inst -Recurse -File -Force | ForEach-Object FullName)
+        $core103 = (Get-FileHash "$inst\SAV.Core.dll").Hash
+        Stop-InTheMiddle '/UPDATE'
+        $kept = @(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'ns*.tmp' | ForEach-Object { "$($_.FullName)\rollback" } | Where-Object { Test-Path -LiteralPath $_ })
+        $there = @($oldNames | Where-Object { Test-Path -LiteralPath $_ })
+        $copies = $(if ($kept.Count -eq 1) { @(Get-ChildItem -LiteralPath $kept[0] -Recurse -File -Force).Count } else { 0 })
+        if ($case -eq 'i') { cmd /c rd /s /q $kept[0] } else { Remove-Item -LiteralPath "$($kept[0])\cs\$culture" -Force }
+        $gone = -not (Test-Path -LiteralPath $(if ($case -eq 'i') { $kept[0] } else { "$($kept[0])\cs\$culture" }))
+        Check ($kept.Count -eq 1 -and $copies -eq $oldNames.Count -and $gone) "17$case (there were $copies copies for $($oldNames.Count) files, and now $(if ($case -eq 'i') { 'there is none' } else { 'one is missing' }))"
+        $t = Close-Failed ''
+        $said = (Get-ItemProperty $reg).UpdateResult
+        [void](Wait-Sav); Stop-Sav
+        $lost = @($there | Where-Object { -not (Test-Path -LiteralPath $_) }).Count
+        Check ($lost -eq 0) "17$case no file that was there before is deleted ($lost deleted)"
+        $n = $(if ($case -eq 'i') { $oldNames.Count } else { 1 })
+        Check ($t -like "*not upgraded, and $n item(s)*could not be put back*" -and $said -eq 'restore-failed') "17$case $n item(s) reported as not put back (""$said"")"
+        if ($case -eq 'j') { Check ((Get-FileHash "$inst\SAV.Core.dll").Hash -eq $core103) '17j the other files are put back' }
+        Check (Test-Repaired) "17$case running the setup again repairs it"
+    }
     Uninstall-Silently; Remove-AllData
 
     Check ((Get-SteamState) -eq $steamBefore) '12 the decoy Steam folder and Steam settings are unchanged'

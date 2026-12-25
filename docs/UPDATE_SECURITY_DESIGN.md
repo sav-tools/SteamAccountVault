@@ -261,7 +261,9 @@ Anything else is treated as portable (see below).
       Before every try it looks at all those paths again, and at each file and
       its folders right before writing it. If one is a link or cannot be examined
       it touches no file. A file that cannot be copied back counts as put back only
-      if its bytes equal the copy's. It records `restored`, or `restore-failed` if
+      if its bytes equal the copy's. Which files were there before is kept in
+      memory: one whose copy has disappeared is not deleted, and counts as not
+      put back. It records `restored`, or `restore-failed` if
       anything could not be put back, and exits with code 5. A failure before any file was written
       keeps its own exit code and restores nothing, because nothing changed.
    6. On success it records `installed:<version>`.

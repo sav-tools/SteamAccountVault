@@ -314,6 +314,11 @@ Var FolderWasThere
 Var SaveFailed
 ; Files and registry values that a failed setup could not put back.
 Var RestoreLeft
+; One byte per path in the order of the lists below: 1 if a file was there before
+; this setup. Kept in memory, so that a copy that has disappeared is noticed.
+Var WasThere
+Var ListPos
+!define WASTHERE_SIZE 65536
 ; 1: leave the desktop exactly as it is (an update, or a silent upgrade).
 Var DesktopLeave
 ; Uninstaller only. 1 after the user chose to delete SAV's data AND confirmed.
@@ -346,6 +351,8 @@ Var RadioDelete
 ; copied aside if it exists. If anything then fails, or the user cancels, each
 ; is copied back, and each that was not there before is deleted. Path by path,
 ; and only those paths: other files in the folder are the user's.
+; "Was not there before" is remembered ($WasThere), not concluded from a missing
+; copy: the copies lie in the temporary folder, where other programs clean up.
 ; The registration is written after all files, and put back the same way. The
 ; shortcuts come last, when nothing can fail any more.
 ; ---------------------------------------------------------------------------
@@ -379,6 +386,7 @@ Var RadioDelete
 !macroend
 
 Function SaveOne
+  IntOp $ListPos $ListPos + 1
   StrCpy $R1 "$INSTDIR\$R3"
   Call LookAt
   StrCmp $R2 "none" save_done
@@ -387,6 +395,10 @@ Function SaveOne
   StrCmp $R2 "dir" save_done
   StrCpy $0 0
   StrCmp $R2 "file" 0 save_bad
+  StrCmp $WasThere 0 save_bad
+  IntCmp $ListPos ${WASTHERE_SIZE} save_bad 0 save_bad
+  IntPtrOp $1 $WasThere + $ListPos
+  System::Call '*$1(&i1 1)'
   System::Call 'kernel32::CopyFileW(w R1, w "$PLUGINSDIR\rollback\$R3", i 0) i .r0'
   save_bad:
   ${If} $0 = 0
@@ -460,9 +472,15 @@ Function SameBytes
 FunctionEnd
 
 Function RestoreOne
+  IntOp $ListPos $ListPos + 1
   Call LookAgain
   StrCmp $R2 "bad" restore_bad
   ${IfNot} ${FileExists} "$PLUGINSDIR\rollback\$R3"
+    ; It was there before this setup, and its copy is gone: what is there now may
+    ; be the only one left. Leave it, and do not call it put back.
+    IntPtrOp $1 $WasThere + $ListPos
+    System::Call '*$1(&i1 .r1)'
+    StrCmp $1 0 0 restore_bad
     ; Not there before this setup, so it is this setup's.
     StrCmp $R2 "none" restore_done
     StrCmp $R2 "dir" restore_done
@@ -531,6 +549,11 @@ FunctionEnd
 
 Function KeepPrevious
   StrCpy $SaveFailed 0
+  StrCpy $ListPos -1
+  System::Alloc ${WASTHERE_SIZE}   ; all zero
+  Pop $WasThere
+  StrCmp $WasThere 0 0 +2
+    StrCpy $SaveFailed 1
   InitPluginsDir
   ClearErrors
   CreateDirectory "$PLUGINSDIR\rollback"
@@ -557,6 +580,7 @@ Function PutBackPrevious
   ; often it lets go a moment later. So try a few times before giving up.
   putback_try:
     StrCpy $RestoreLeft 0
+    StrCpy $ListPos -1               ; the same lists in the same order as KeepPrevious
     ; The look before the setup began is old by now: with pages on screen this
     ; runs only when the user closes the window. So look again, before every try,
     ; and touch no file at all if any path is not safe.

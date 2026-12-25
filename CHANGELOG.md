@@ -57,7 +57,8 @@ never published.
   start SAV.
 - **"Put back" is decided by a file's content.** When a file is held open and
   cannot be copied back, the setup compares it with its copy byte by byte. If they
-  differ, or the file cannot be read, it counts as not put back.
+  differ, or the file cannot be read, it counts as not put back. An old file whose
+  copy has disappeared from the temporary folder is left alone and counted the same way.
 - **A failed update puts back every old file.** When an update failed while
   writing one of the language folders, the other files in that folder stayed on
   the new version. SAV recorded that the restore had failed, but the folder was
