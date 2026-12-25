@@ -230,7 +230,7 @@ public partial class App : Application
             // leaves an existing demo database alone.
             if (useMock)
             {
-                try { DemoData.SeedStore(store); }
+                try { DemoData.SeedStore(store, longNames); }
                 catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
                 {
                     // A demo that cannot seed is still a usable demo; it just

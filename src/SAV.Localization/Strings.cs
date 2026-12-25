@@ -157,8 +157,16 @@ public static class Strings
 
         ["Accounts.ListUnavailableTitle"] =("Steam's remembered-account list could not be read, so this list may be incomplete.",
                                              "تعذّر قراءة قائمة الحسابات المحفوظة في Steam، لذا قد تكون هذه القائمة غير مكتملة."),
-        ["Accounts.UnreadableRows"] = ("{0} saved account(s) could not be read from SAV's own database and are not shown.",
-                                        "تعذّر قراءة {0} من الحسابات المحفوظة من قاعدة بيانات البرنامج، ولم تظهر في القائمة."),
+        // Whose data is at fault decides the headline: a damaged row in SAV's own
+        // database used to be announced as Steam's list. "May be missing",
+        // because an account Steam still remembers stays on the list and loses
+        // only what SAV had saved about it.
+        ["Accounts.OwnRecordsUnreadableTitle"] = ("Some of SAV's own saved records could not be read, so some names, groups or accounts may be missing.",
+                                                  "تعذّرت قراءة بعض السجلات المحفوظة في البرنامج نفسه، لذا قد تنقص بعض الأسماء أو المجموعات أو الحسابات."),
+        ["Accounts.BothUnreadableTitle"] = ("Steam's remembered-account list and some of SAV's own saved records could not be read, so some accounts, names or groups may be missing.",
+                                            "تعذّرت قراءة قائمة الحسابات المحفوظة في Steam وبعض السجلات المحفوظة في البرنامج نفسه، لذا قد تنقص بعض الحسابات أو الأسماء أو المجموعات."),
+        ["Accounts.UnreadableRows"] = ("{0} saved record(s) in SAV's own database could not be read. An account that Steam still remembers is shown without the name, group and notes saved in SAV.",
+                                        "تعذّرت قراءة {0} من السجلات في قاعدة بيانات البرنامج. الحساب الذي ما زال محفوظًا في Steam يظهر دون الاسم والمجموعة والملاحظات المحفوظة في البرنامج."),
         // The banner that replaced a silent lie. After three handled failures
         // SAV stops polling, and the window used to go on showing an account as
         // active with nothing saying it had stopped checking.

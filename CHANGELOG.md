@@ -3,8 +3,9 @@
 ## 1.0.4 -- 2026-12-25
 
 A security maintenance release that also improves installing and removing SAV.
-It replaces two outdated components inside the package. No SAV screen, setting
-or database format changes, and how SAV switches accounts is untouched. 1.0.3 was signed but never published.
+It replaces two outdated components inside the package. No setting or database
+format changes, and how SAV switches accounts is untouched. 1.0.3 was signed but
+never published.
 
 ### Security
 - **.NET runtime 10.0.15 to 10.0.16.** The runtime ships inside SAV, so
@@ -35,6 +36,11 @@ or database format changes, and how SAV switches accounts is untouched. 1.0.3 wa
   listed as an account.
 - **Saving settings never writes through a link** left under its temporary
   file name.
+- **The warning over the account list names the right cause.** A damaged record
+  in SAV's own database was reported as Steam's list being unreadable.
+- **A long group name no longer cuts off a card's button.** The card grows to
+  fit. In the Arabic list and table, long English group names are shortened at
+  the right end.
 - **An upgrade removes program files the new version no longer has.** One
   runtime file carries its build number in its name. Without this, the old one
   would have stayed in the program folder, also after uninstalling.
@@ -53,7 +59,8 @@ or database format changes, and how SAV switches accounts is untouched. 1.0.3 wa
 - `tools/installer-test` drives the real installer and uninstaller pages inside
   Windows Sandbox. Deleting data is tested only there.
 - Two real Windows users and hostile input were tested in Windows Sandbox
-  against the shipped files; see `docs/TEST_REPORT_1.0.4.md`.
+  against the shipped files, and SAV's database code was killed 20 times while
+  it removed old plain text; see `docs/TEST_REPORT_1.0.4.md`.
 - The upgrade test starts from the released 1.0.3 files and also covers a
   failed update with rollback.
 

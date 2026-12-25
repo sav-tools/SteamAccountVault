@@ -3,8 +3,8 @@
 ## English
 
 **A security maintenance release.** It replaces two outdated components inside
-SAV, and makes installing and removing it clearer. SAV itself looks and works
-as before.
+SAV, makes installing and removing it clearer, and fixes a few faults.
+Everything else in SAV looks and works as before.
 
 - **.NET runtime 10.0.16** (was 10.0.15). The runtime ships inside SAV, so
   Windows Update does not update it. This version closes six published security
@@ -23,6 +23,10 @@ as before.
 
 - **Damaged Steam files.** A badly damaged Steam settings file could freeze
   SAV's window. It no longer can.
+- **A clearer warning.** If a record in SAV's own database is damaged, the
+  warning now says so. Before, it blamed Steam's account list.
+- **Long group names.** On an account card, a long group name could cut off the
+  button below it. The card now grows to fit.
 
 No attack on SAV through these components is known. They were found by an
 outside review before 1.0.3 was published, so 1.0.3 was signed but never
@@ -49,8 +53,8 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 
 ## العربية
 
-**إصدار صيانة أمنية.** يستبدل مكوّنين قديمين داخل <span dir="ltr">SAV</span>، ويجعل تثبيته وإزالته أوضح.
-أما البرنامج نفسه فيبقى شكله وعمله كما كانا.
+**إصدار صيانة أمنية.** يستبدل مكوّنين قديمين داخل <span dir="ltr">SAV</span>، ويجعل تثبيته وإزالته أوضح، ويُصلح بضعة أعطال.
+أما بقية البرنامج فيبقى شكلها وعملها كما كانا.
 
 - **بيئة تشغيل <span dir="ltr">.NET 10.0.16</span>** (كانت <span dir="ltr">10.0.15</span>). تأتي هذه البيئة داخل <span dir="ltr">SAV</span>، لذلك لا
   يحدّثها <span dir="ltr">Windows Update</span>. يغلق هذا الإصدار ستة تنبيهات أمنية منشورة تخصّها.
@@ -65,6 +69,10 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
   مكانها. كان من الممكن سابقًا أن يبقى مجلد لغة واحد على الإصدار الجديد.
 - **ملفات <span dir="ltr">Steam</span> التالفة.** كان ملف إعدادات شديد التلف من <span dir="ltr">Steam</span> قد يجمّد نافذة <span dir="ltr">SAV</span>، ولم يعد
   ذلك ممكنًا.
+- **تحذير أوضح.** إذا تلف سجل في قاعدة بيانات <span dir="ltr">SAV</span> نفسه فإن التحذير يذكر ذلك الآن. وكان
+  سابقًا ينسب المشكلة إلى قائمة حسابات <span dir="ltr">Steam</span>.
+- **أسماء المجموعات الطويلة.** كان اسم المجموعة الطويل في بطاقة الحساب قد يقطع الزر
+  الذي تحته. أصبحت البطاقة الآن تتسع له.
 
 لا يُعرف أي هجوم على <span dir="ltr">SAV</span> عبر هذين المكوّنين. اكتشفتهما مراجعة خارجية قبل نشر
 <span dir="ltr">1.0.3</span>، لذلك وُقِّع ذلك الإصدار ولم يُنشر.

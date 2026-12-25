@@ -82,7 +82,10 @@ try {
     Write-Log '--- 1. hostile input'
     Invoke-Checks 'input' 'C:\sec\work'
 
-    Write-Log '--- 2. two Windows users'
+    Write-Log '--- 2. a process killed 20 times while old text is being removed'
+    Invoke-Checks 'kill' 'C:\sec\work\kill'
+
+    Write-Log '--- 3. two Windows users'
     $pw = @{}
     foreach ($u in 'savtest-a', 'savtest-b') {
         $b = New-Object byte[] 24; $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($b); $rng.Dispose()
@@ -102,7 +105,7 @@ try {
     Start-Sleep -Seconds 3; Save-Screen 'as-user-b'
     if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
 
-    Write-Log '--- 3. the program window over hostile files'
+    Write-Log '--- 4. the program window over hostile files'
     Invoke-Checks 'app-variants' 'C:\sec\steam'
     Invoke-Checks 'app-seed' 'C:\sec\work'
     $data = Join-Path $env:LOCALAPPDATA 'SteamAccountVault'

@@ -183,8 +183,8 @@
                  both conditions held at once. -->
             <StackPanel Grid.Row="1">
 
-                <!-- Shown only when Steam's remembered-account list could not be
-                     read. Without it an unreadable list rendered as an empty one,
+                <!-- Shown only when Steam's remembered-account list, or a row of
+                     SAV's own database, could not be read. Without it an unreadable list rendered as an empty one,
                      which told the user they had no accounts. -->
                 <Border Margin="30,0,30,14" Padding="16,12" CornerRadius="10"
                         Background="{DynamicResource WarningTint}"
@@ -199,7 +199,7 @@
                                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
                                    Text="&#xE7BA;" Foreground="{DynamicResource Warning}" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="{svc:Loc Accounts.ListUnavailableTitle}" Style="{StaticResource Body}"
+                            <TextBlock Text="{Binding AccountListErrorTitle}" Style="{StaticResource Body}"
                                        FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding AccountListError}" Style="{StaticResource Muted}"
                                        FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap" />

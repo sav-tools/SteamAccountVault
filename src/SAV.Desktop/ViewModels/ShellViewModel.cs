@@ -203,8 +203,8 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty] private string _storageHealth = "";
 
     /// <summary>
-    /// Why Steam's remembered-account list could not be read, or empty when it
-    /// was read fine. Drives the warning banner: an empty account list used to
+    /// Why the list is short -- Steam's remembered-account list or rows in
+    /// SAV's own database could not be read -- or empty when all is well. Drives the warning banner: an empty account list used to
     /// render identically whether the user had no accounts or the file was
     /// unreadable, and only one of those is good news.
     /// </summary>
@@ -213,6 +213,10 @@ public sealed partial class ShellViewModel : ObservableObject
     private string _accountListError = "";
 
     public bool HasAccountListError => !string.IsNullOrEmpty(AccountListError);
+
+    /// <summary>The banner's headline, which names whose data is at fault.</summary>
+    [ObservableProperty] private string _accountListErrorTitle = "";
+
     [ObservableProperty] private string _lastCheck = "";
     [ObservableProperty] private string? _diagnosticReport;
     [ObservableProperty] private bool _isArabic;
@@ -539,7 +543,7 @@ public sealed partial class ShellViewModel : ObservableObject
         // that rows will not decrypt by trying to decrypt them, so asking
         // earlier gets a confident answer drawn from the key alone.
         RefreshProtectionState();
-        AccountListError = SafeAccountListError();
+        RefreshAccountListError();
         LastCheck = DateTimeOffset.Now.ToString("T", Strings.Culture);
 
         AccountsView.Refresh();
@@ -838,7 +842,7 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
-    private string SafeAccountListError()
+    private void RefreshAccountListError()
     {
         var parts = new List<string>(2);
 
@@ -850,6 +854,8 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             parts.Add($"unavailable ({ex.GetType().Name})");
         }
+
+        var steamFailed = parts.Count > 0;
 
         // A row SAV's own database could not parse shortens the list just as
         // surely as an unreadable Steam file does, and the user needs telling
@@ -868,7 +874,12 @@ public sealed partial class ShellViewModel : ObservableObject
             parts.Add($"unavailable ({ex.GetType().Name})");
         }
 
-        return string.Join(" ", parts);
+        var ownFailed = parts.Count > (steamFailed ? 1 : 0);
+        AccountListErrorTitle = Strings.Get(
+            steamFailed && ownFailed ? "Accounts.BothUnreadableTitle"
+            : ownFailed ? "Accounts.OwnRecordsUnreadableTitle"
+            : "Accounts.ListUnavailableTitle");
+        AccountListError = string.Join(" ", parts);
     }
 
     /// <summary>
@@ -1705,7 +1716,7 @@ public sealed partial class ShellViewModel : ObservableObject
         UseWindowsHello = !UseWindowsHello;
     }
 
-    private void RefreshLanguage()
+    internal void RefreshLanguage()   // internal: a test cannot raise the process-wide event
     {
         IsArabic = Strings.IsRightToLeft;
         foreach (var a in Accounts) a.RaiseLanguageChanged();
@@ -1718,9 +1729,11 @@ public sealed partial class ShellViewModel : ObservableObject
         RebuildGroups();
         RebuildStatusChoices();
 
-        // The footer's two lines are stored strings, not Loc bindings, so the
-        // blanket OnPropertyChanged below does not re-translate them.
+        // The footer's two lines and the banner are stored strings, not Loc
+        // bindings, so the blanket OnPropertyChanged below does not
+        // re-translate them.
         RefreshProtectionState();
+        RefreshAccountListError();
 
         Switching.RefreshLanguage();
         SteamStateText = SteamRunning ? Strings.Get("Diag.Running") : Strings.Get("Diag.NotRunning");

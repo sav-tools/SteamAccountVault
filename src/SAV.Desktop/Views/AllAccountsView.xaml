@@ -307,8 +307,10 @@
                  HorizontalContentAlignment="Stretch">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <!-- virtualizing wrap panel keeps 10,000 records smooth -->
-                    <WrapPanel Orientation="Horizontal" ItemWidth="360" ItemHeight="184" />
+                    <!-- No ItemHeight: a fixed one cut the buttons off when a long
+                         group name wrapped onto its own line. Each row is as tall
+                         as its tallest card, and never shorter than MinHeight below. -->
+                    <WrapPanel Orientation="Horizontal" ItemWidth="360" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemContainerStyle>
@@ -316,6 +318,7 @@
                     <Setter Property="Background" Value="Transparent" />
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,0,12,12" />
+                    <Setter Property="MinHeight" Value="172" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
@@ -418,6 +421,7 @@
                                 <Border CornerRadius="7" Background="{DynamicResource Chip}" Padding="8,3"
                                         Visibility="{Binding Group, Converter={StaticResource NullVis}}">
                                     <TextBlock Text="{Binding Group}" Style="{StaticResource NameText}" FontSize="11"
+                                               ToolTip="{Binding Group}" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource TextMuted}" />
                                 </Border>
                             </WrapPanel>
@@ -571,7 +575,8 @@
                             </StackPanel>
 
                             <TextBlock Grid.Column="2" Text="{Binding Group, TargetNullValue='—'}"
-                                       Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                       ToolTip="{Binding Group}"
+                                       Style="{StaticResource SubNameText}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" Margin="8,0" />
 
                             <Border Grid.Column="3" CornerRadius="7" Padding="8,3" Background="{DynamicResource Chip}"
@@ -765,7 +770,8 @@
                                 <TextBlock Grid.Column="1" Text="{Binding AccountName}" Style="{StaticResource SubNameText}"
                                            ToolTip="{Binding AccountName}"
                                            FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" Text="{Binding Group, TargetNullValue='—'}" Style="{StaticResource Muted}"
+                                <TextBlock Grid.Column="2" Text="{Binding Group, TargetNullValue='—'}" Style="{StaticResource SubNameText}"
+                                           ToolTip="{Binding Group}"
                                            FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="3" Text="{Binding StatusText}" FontSize="12"
                                            FontFamily="{StaticResource UiFont}" VerticalAlignment="Center"

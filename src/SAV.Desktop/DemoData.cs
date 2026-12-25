@@ -17,7 +17,7 @@ internal static class DemoData
     /// <c>--mock --long-names</c>: six of the accounts get the long names the
     /// 1.0.2 card layout was designed against, and one gets an Arabic name, so
     /// that wrapping, trimming and mixed-direction text can be reviewed in both
-    /// languages. Still invented names.
+    /// languages. Still invented names. Three records also get long groups.
     /// </param>
     public static MockSteamAdapter BuildMockAdapter(bool longNames = false)
     {
@@ -100,7 +100,7 @@ internal static class DemoData
     /// <para>Existing rows are left alone, so a demo run never overwrites
     /// whatever the last one left behind.</para>
     /// </summary>
-    public static void SeedStore(AccountStore store)
+    public static void SeedStore(AccountStore store, bool longNames = false)
     {
         ArgumentNullException.ThrowIfNull(store);
 
@@ -133,8 +133,15 @@ internal static class DemoData
                 "Carried over from an early preview; it never said which account.", null, false, false),
         ];
 
-        foreach (var (id, login, alias, group, notes, color, favorite, archived) in seed)
+        foreach (var (id, login, alias, seedGroup, notes, color, favorite, archived) in seed)
         {
+            var group = !longNames ? seedGroup : id switch
+            {
+                10_002 => "Strategy and simulation games",
+                10_090 => "Accounts shared with the whole family, long name",
+                null => "\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u0639\u0627\u0626\u0644\u0629 \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u0629 \u0627\u0644\u0642\u062F\u064A\u0645\u0629",
+                _ => seedGroup,
+            };
             store.Save(new AccountRecord
             {
                 Id = Guid.NewGuid(),

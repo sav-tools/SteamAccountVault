@@ -59,7 +59,7 @@ malformed input and reports the offending line *number* only — never its
 content, which would otherwise travel into `errors.log` and a diagnostic report
 the user might send on. The account-name map in `config.vdf` is read under the
 same limit, and since 1.0.4 a damaged one cannot hold the window. A failed read is surfaced in the UI as an explicit
-"list may be incomplete" banner rather than as an empty list.
+banner that says the list may be incomplete rather than as an empty list.
 
 **Not in the application:** the round-trip gate, diff guard, backup before
 write, atomic replace and restore on failure. These protect the PowerShell
@@ -136,5 +136,6 @@ hand, which SAV cannot check for you. The full design and its limits are in
 4. Recovery is exercised against real induced failures on temporary files, but
    never against a damaged **Steam** file — by design SAV does not write Steam's
    files.
-5. The independent reviews of 1.0.3 read its source code only. They did not run
-   SAV and are not a certification.
+5. The independent reviews before 1.0.3 was signed read its source code only. A
+   later one also ran the signed 1.0.3 files in a sandbox. None of them is a
+   certification.

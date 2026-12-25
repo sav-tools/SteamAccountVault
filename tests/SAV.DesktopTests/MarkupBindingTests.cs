@@ -42,6 +42,7 @@ public sealed class MarkupBindingTests
     [InlineData(@"Views\ShellWindow.xaml", "ProtectionProblem")]
     [InlineData(@"Views\ShellWindow.xaml", "ProtectionBadge")]
     [InlineData(@"Views\ShellWindow.xaml", "ProtectionDetail")]
+    [InlineData(@"Views\ShellWindow.xaml", "AccountListErrorTitle")]
     [InlineData(@"Views\AllAccountsView.xaml", "ActiveAccount.StatusText")]
     [InlineData(@"Views\AllAccountsView.xaml", "ActiveAccount.StatusColor")]
     [InlineData(@"Views\AllAccountsView.xaml", "IsAnyActive")]
@@ -176,7 +177,9 @@ public sealed class MarkupBindingTests
             RegexOptions.Singleline), card);
         Assert.Single(Regex.Matches(card, @"\{Binding StatusText\}"));
 
-        // Room for two-line names and the badge row.
-        Assert.Contains(@"ItemWidth=""360"" ItemHeight=""184""", markup);
+        // Room for two-line names and the badge row, and no fixed height that
+        // could cut a taller card off; CardLayoutTests measures the result.
+        Assert.Contains(@"ItemWidth=""360"" />", markup);
+        Assert.DoesNotContain("ItemHeight=", markup);
     }
 }

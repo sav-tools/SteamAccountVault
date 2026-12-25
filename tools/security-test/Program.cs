@@ -6,8 +6,8 @@ namespace SavSecurityTest;
 
 /// <summary>
 /// Drives the exact shipped SAV files with hostile input and, inside Windows
-/// Sandbox, with two real Windows users. Synthetic data only. "input" may run
-/// anywhere: it uses its own temporary folder. Every other mode uses the
+/// Sandbox, with two real Windows users. Synthetic data only. "input" and
+/// "kill" may run anywhere: they use their own folder. Every other mode uses the
 /// program's real folders and refuses to run outside the Sandbox.
 /// </summary>
 internal static class Program
@@ -17,12 +17,14 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
         if (args.Length < 2) { Console.WriteLine("usage: <mode> <folder>"); return 2; }
         var (mode, dir) = (args[0], Path.GetFullPath(args[1]));
-        if (mode != "input" && !File.Exists(@"C:\in\sandbox-only.txt")) { Console.WriteLine("Sandbox only"); return 2; }
+        if (mode is not ("input" or "kill" or "kill-worker") && !File.Exists(@"C:\in\sandbox-only.txt")) { Console.WriteLine("Sandbox only"); return 2; }
         try
         {
             switch (mode)
             {
                 case "input": InputCases.Run(dir); break;
+                case "kill": KillCases.Run(dir); break;
+                case "kill-worker": KillCases.Worker(dir, args[2]); break;
                 case "a-create": TwoUsers.CreateAsA(dir); break;
                 case "b-check": TwoUsers.CheckAsB(dir); break;
                 case "a-return": TwoUsers.ReturnToA(dir); break;
