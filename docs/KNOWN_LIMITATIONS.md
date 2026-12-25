@@ -9,6 +9,10 @@ Version 1.0.4, 2026-12-23. Read this before relying on SAV.
   system has run SAV.
 - **No Windows Authenticode signature.** Updates are signed with this project's
   own release key, but Windows does not know that key, so SmartScreen may warn.
+- **SAV does not run where Smart App Control is on.** That Windows 11 protection
+  blocks unsigned programs it does not know and offers no "run anyway". In a
+  clean Windows Sandbox with it on, both the 1.0.3 and the 1.0.4 installer were
+  blocked. An Authenticode signature would be needed; SAV has none.
 - **Reviewed, not certified.** Independent reviews of the 1.0.3 source code were
   made before release and their findings fixed (`AUDIT_REPORT_1.0.3.md`). They
   read the code and did not run SAV; they are not a security certification.
@@ -713,6 +717,7 @@ application, and nothing stops a future edit breaking it silently.
   until the next release is accepted, an older signed release that is still
   newer than your version could be offered as the newest. If the file cannot be
   read or written, SAV offers nothing.
+- **The installer's own pages are in English only.** SAV itself has Arabic.
 - **Rollback covers a failed install, not a power cut.** If Windows loses power
   while the installer is copying files, the program folder may hold a mix of
   versions. Your data folder is not touched. Run either version's installer by

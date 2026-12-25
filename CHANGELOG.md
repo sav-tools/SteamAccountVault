@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.0.4 -- 2026-12-23
+## 1.0.4 -- 2026-12-25
 
-A security maintenance release. It replaces two outdated components inside the
-package. No SAV feature, screen, setting or database format changes, and how
-SAV switches accounts is untouched. 1.0.3 was signed but never published.
+A security maintenance release that also improves installing and removing SAV.
+It replaces two outdated components inside the package. No SAV screen, setting
+or database format changes, and how SAV switches accounts is untouched. 1.0.3 was signed but never published.
 
 ### Security
 - **.NET runtime 10.0.15 to 10.0.16.** The runtime ships inside SAV, so
@@ -17,6 +17,15 @@ SAV switches accounts is untouched. 1.0.3 was signed but never published.
   and backups.
 - No attack on SAV through any of these is known. An outside review found the
   outdated versions before 1.0.3 was published.
+
+### Added -- installer
+- **Desktop shortcut,** offered in the installer and ticked by default. An
+  upgrade remembers your answer and does not bring back an icon you deleted. An
+  update from inside SAV never adds or removes one.
+- **Keep or delete your SAV data when uninstalling.** Keep is the default, and a
+  silent uninstall always keeps. Delete asks for confirmation, is refused while
+  a portable copy is running, removes only files SAV creates, and never touches
+  Steam.
 
 ### Fixed
 - **An upgrade removes program files the new version no longer has.** One
@@ -34,6 +43,8 @@ SAV switches accounts is untouched. 1.0.3 was signed but never published.
   `tools/package.ps1` stops if it fails. The usual NuGet check saw neither of
   the two problems above.
 - `global.json` refuses an SDK older than 10.0.405, which carries 10.0.16.
+- `tools/installer-test` drives the real installer and uninstaller pages inside
+  Windows Sandbox. Deleting data is tested only there.
 - The upgrade test starts from the released 1.0.3 files and also covers a
   failed update with rollback.
 

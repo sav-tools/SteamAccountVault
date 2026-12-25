@@ -22,6 +22,8 @@ $testUninst = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$short"
 $testReg = "HKCU:\Software\$short"
 $testMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'SAV Update Test'
 
+$testLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'SAV Update Test.lnk'
+
 $script:failed = $false
 function Check([bool]$ok, [string]$what) {
     if ($ok) { Write-Host "PASS  $what" } else { Write-Host "FAIL  $what"; $script:failed = $true }
@@ -83,7 +85,7 @@ function Get-SavPids { @(Get-Process -Name 'SteamAccountVault' -ErrorAction Sile
 # ------------------------------------------------------------ preconditions
 foreach ($p in @($setupOld, $setupNew, $setupOldU, $setupNewU, $pOld, $pNew, "$pOld-u", "$pNew-u")) { if (-not (Test-Path -LiteralPath $p)) { throw "missing $p" } }
 foreach ($p in @($testUninst, $testReg)) { if (Test-Path $p) { throw "test identity key present: $p -- remove it first" } }
-foreach ($p in @($testInstall, $testMenu)) { if (Test-Path -LiteralPath $p) { throw "test identity folder present: $p -- remove it first" } }
+foreach ($p in @($testInstall, $testMenu, $testLink)) { if (Test-Path -LiteralPath $p) { throw "test identity folder present: $p -- remove it first" } }
 $dataExisted = Test-Path -LiteralPath $testData
 $baseline = Get-RealBaseline
 $pidsBefore = Get-SavPids
@@ -124,6 +126,8 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $testMenu 'SAV Update Test.lnk')) 'C  Start menu shortcut present'
     $ok = $true; foreach ($k in $sentinels.Keys) { $f = Join-Path $testData $k; if (-not (Test-Path -LiteralPath $f) -or [IO.File]::ReadAllText($f) -ne $sentinels[$k]) { $ok = $false } }
     Check $ok 'C  data folder files unchanged by the upgrade'
+
+    Check (-not (Test-Path -LiteralPath $testLink)) 'C  a silent upgrade adds no desktop shortcut'
 
     # ------------------------------------------------------- D. uninstall
     $r = Start-Process -FilePath (Join-Path $testInstall 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
@@ -188,6 +192,22 @@ try {
     for ($i = 0; $i -lt 30 -and (Test-Path $testUninst); $i++) { Start-Sleep -Seconds 1 }
     Start-Sleep -Seconds 2
     Check (-not (Test-Path -LiteralPath $testInstall)) 'F  program folder removed by the uninstall'
+
+    # ------------- H. desktop shortcut: new install, then an update over it
+    # The pages, and everything that deletes data, are tested only in Windows
+    # Sandbox (tools\installer-test); nothing here ever asks for that.
+    $r = Start-Process -FilePath $setupNewU -ArgumentList '/S' -Wait -PassThru
+    Check ($r.ExitCode -eq 0 -and (Test-Path -LiteralPath $testLink)) 'H  a new install creates the desktop shortcut'
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($testLink)
+    Check ($lnk.TargetPath -eq $exe) 'H  it opens the installed program'
+    $before = (Get-FileHash -LiteralPath $testLink).Hash
+    $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru
+    Start-Sleep -Seconds 2
+    Check ($r.ExitCode -eq 0 -and (Get-FileHash -LiteralPath $testLink).Hash -eq $before) 'H  an update leaves it byte for byte'
+    $r = Start-Process -FilePath (Join-Path $testInstall 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+    for ($i = 0; $i -lt 30 -and (Test-Path $testUninst); $i++) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 2
+    Check (-not (Test-Path -LiteralPath $testLink) -and -not (Test-Path -LiteralPath $testInstall)) 'H  the uninstall removes it'
 }
 finally {
     if ($handle) { $handle.Dispose() }

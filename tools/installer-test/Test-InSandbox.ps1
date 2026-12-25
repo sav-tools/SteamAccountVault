@@ -1,0 +1,384 @@
+# Runs INSIDE Windows Sandbox only; see Start-Sandbox.ps1. It installs,
+# upgrades and uninstalls the real SAV and deletes its data, so it refuses to
+# run anywhere else. Pages are driven through their real controls.
+$ErrorActionPreference = 'Stop'
+if ($env:USERNAME -ne 'WDAGUtilityAccount' -or -not (Test-Path 'C:\in\new-setup.exe')) { throw 'this script runs in Windows Sandbox only' }
+$app = 'Steam Account Vault'
+$old = 'C:\in\old-setup.exe'; $new = 'C:\in\new-setup.exe'
+$inst = Join-Path $env:LOCALAPPDATA 'Programs\SteamAccountVault'
+$exe = Join-Path $inst 'SteamAccountVault.exe'
+$data = Join-Path $env:LOCALAPPDATA 'SteamAccountVault'
+$un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SteamAccountVault'
+$reg = 'HKCU:\Software\SteamAccountVault'
+$link = Join-Path ([Environment]::GetFolderPath('Desktop')) "$app.lnk"
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) $app
+$steam = 'C:\Program Files (x86)\Steam'
+$script:failed = 0; $script:passed = 0; $script:shot = 0
+function Write-Log([string]$t) { [IO.File]::AppendAllText('C:\out\result.txt', $t + "`r`n") }
+function Check([bool]$ok, [string]$what) {
+    if ($ok) { $script:passed++; Write-Log "PASS  $what" } else { $script:failed++; Write-Log "FAIL  $what"; Save-Screen "fail" }
+}
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.IO.Compression.FileSystem
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Ui {
+  delegate bool Cb(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Cb c, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Cb c, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, int m, IntPtr w, StringBuilder l);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int f);
+  // A real mouse click, x and y from the control's corner; -1 is its middle.
+  public static void Click(IntPtr h, int x, int y) {
+    Rect r; SetForegroundWindow(GetAncestor(h, 2)); System.Threading.Thread.Sleep(120); GetWindowRect(h, out r);
+    SetCursorPos(x < 0 ? (r.L + r.R) / 2 : r.L + x, y < 0 ? (r.T + r.B) / 2 : r.T + y);
+    System.Threading.Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(40); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+  }
+  static string Str(Func<StringBuilder,int> f) { var s = new StringBuilder(2048); f(s); return s.ToString(); }
+  public static string Class(IntPtr h) { return Str(s => GetClassNameW(h, s, 200)); }
+  public static string Title(IntPtr h) { return Str(s => GetWindowTextW(h, s, 2000)); }
+  public static string Text(IntPtr h) { return Str(s => (int)SendMessageW(h, 0x000D, (IntPtr)2000, s)); }
+  // Installer and message-box windows of the program under test.
+  public static List<IntPtr> Dialogs(string title) {
+    var r = new List<IntPtr>();
+    EnumWindows((h, l) => { if (IsWindowVisible(h) && Class(h) == "#32770" && Title(h).Contains(title)) r.Add(h); return true; }, IntPtr.Zero);
+    return r;
+  }
+  public static List<IntPtr> Children(IntPtr p) {
+    var r = new List<IntPtr>(); EnumChildWindows(p, (h, l) => { if (IsWindowVisible(h)) r.Add(h); return true; }, IntPtr.Zero); return r;
+  }
+}
+'@
+[void][Ui]::SetProcessDPIAware()
+function Save-Screen([string]$name) {
+    try {
+        $script:shot++
+        $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+        $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $g.Dispose()
+        $bmp.Save(('C:\out\{0:00}-{1}.png' -f $script:shot, $name)); $bmp.Dispose()
+    } catch { Write-Log "      (no screenshot: $($_.Exception.Message))" }
+}
+function Find-Control([string]$text, [string]$class = 'Button') {
+    foreach ($d in [Ui]::Dialogs($app)) {
+        foreach ($c in [Ui]::Children($d)) {
+            if ([Ui]::Class($c) -ne $class) { continue }
+            if ($text -and ([Ui]::Text($c) -replace '&', '') -notlike $text) { continue }
+            return $c
+        }
+    }
+    return [IntPtr]::Zero
+}
+function Wait-Control([string]$text, [string]$class = 'Button', [int]$seconds = 90) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        $c = Find-Control $text $class
+        if ($c -ne [IntPtr]::Zero -and [Ui]::IsWindowEnabled($c)) { Start-Sleep -Milliseconds 150; return $c }
+        Start-Sleep -Milliseconds 100
+    }
+    Save-Screen 'timeout'
+    $seen = foreach ($d in [Ui]::Dialogs($app)) { foreach ($c in [Ui]::Children($d)) { [Ui]::Class($c) + ':' + [Ui]::Text($c) } }
+    throw "no control '$text' ($class) in time; on screen: $($seen -join ' | ')"
+}
+# Real mouse clicks: posted button messages can be dropped by Windows, and a
+# click is what a user does.
+function Push-Button([string]$text) { [Ui]::Click((Wait-Control $text), -1, -1); Start-Sleep -Milliseconds 400 }
+function Test-Checked([IntPtr]$c) { return [int][Ui]::SendMessageW($c, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero) -eq 1 }
+function Get-BoxText {   # the text of the message box on top of the installer
+    foreach ($d in [Ui]::Dialogs($app)) {
+        $k = [Ui]::Children($d)
+        if (@($k | Where-Object { [Ui]::Class($_) -eq 'Button' }).Count -le 2 -and $k.Count -le 5) {
+            return (@($k | Where-Object { [Ui]::Class($_) -eq 'Static' } | ForEach-Object { [Ui]::Text($_) }) -join ' ')
+        }
+    }
+    return ''
+}
+# The second item of the components tree is "Desktop shortcut".
+function Get-DesktopItem {
+    $t = Wait-Control '' 'SysTreeView32'
+    $first = [Ui]::SendMessageW($t, 0x110A, [IntPtr]0, [IntPtr]::Zero)
+    return @($t, [Ui]::SendMessageW($t, 0x110A, [IntPtr]1, $first))
+}
+function Test-DesktopTicked {
+    $i = Get-DesktopItem
+    $state = [int][Ui]::SendMessageW($i[0], 0x1127, $i[1], [IntPtr]0xF000)
+    return (($state -shr 12) -band 15) -eq 2
+}
+function Switch-DesktopItem {
+    $i = Get-DesktopItem
+    $row = [int][Ui]::SendMessageW($i[0], 0x111C, [IntPtr]::Zero, [IntPtr]::Zero)
+    [Ui]::Click($i[0], [int]($row * 0.55), [int]($row * 1.6))
+    Start-Sleep -Milliseconds 300
+}
+function Get-Digest([string]$dir) {
+    if (-not (Test-Path -LiteralPath $dir)) { return 'absent' }
+    (@(Get-ChildItem -LiteralPath $dir -Recurse -File -Force | Sort-Object FullName | ForEach-Object { $_.FullName + '|' + (Get-FileHash -LiteralPath $_.FullName).Hash }) -join "`n").GetHashCode()
+}
+function Get-SteamState { (Get-Digest $steam).ToString() + '|' + ((Get-ItemProperty 'HKCU:\Software\Valve\Steam' | Select-Object AutoLoginUser, RememberPassword, SteamPath) -join '') }
+function Get-LinkTarget([string]$p) { (New-Object -ComObject WScript.Shell).CreateShortcut($p) }
+function Stop-Sav { Get-Process SteamAccountVault -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 800 }
+function Wait-Sav([int]$seconds = 40) {
+    for ($i = 0; $i -lt $seconds * 2; $i++) {
+        $p = Get-Process SteamAccountVault -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if ($p) { Start-Sleep -Seconds 3; return $p }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+# Not Start-Process -Wait: that also waits for what the setup starts, and after
+# an update the setup starts SAV.
+function Invoke-Setup([string]$file, [string[]]$options) {
+    $p = Start-Process -FilePath $file -ArgumentList $options -PassThru
+    [void]$p.Handle   # or ExitCode is empty afterwards
+    if (-not $p.WaitForExit(120000)) { throw "$(Split-Path $file -Leaf) $options did not finish in two minutes" }
+    return $p.ExitCode
+}
+# Walks the setup's pages. $tick: $null leaves the desktop box as offered.
+function Install-ByHand([string]$tag, $tick, [bool]$launch, [switch]$Shots) {
+    Start-Process -FilePath $new
+    Push-Button 'I Agree'
+    $script:offered = Test-DesktopTicked
+    if ($null -ne $tick -and $script:offered -ne $tick) {
+        Switch-DesktopItem
+        if ((Test-DesktopTicked) -ne $tick) { throw 'the click did not change the desktop shortcut box' }
+    }
+    if ($Shots) { Save-Screen "$tag-options" }
+    Push-Button 'Next >'
+    Push-Button 'Install'
+    $c = Wait-Control "Start $app"
+    $script:launchOffered = Test-Checked $c
+    if ($Shots) { Save-Screen "$tag-finish" }
+    if ($script:launchOffered -ne $launch) { Push-Button "Start $app" }
+    Push-Button 'Finish'
+    for ($i = 0; $i -lt 60 -and [Ui]::Dialogs($app).Count; $i++) { Start-Sleep -Milliseconds 250 }
+}
+# Opens the uninstaller and stops on the data page.
+function Open-Uninstaller { Start-Process -FilePath (Join-Path $inst 'Uninstall.exe'); Push-Button 'Next >'; [void](Wait-Control 'Keep my SAV data*') }
+function Complete-Uninstall([string]$tag) {   # from the closing message on
+    [void](Wait-Control 'OK'); $t = Get-BoxText
+    if ($tag) { Save-Screen $tag }
+    Push-Button 'OK'; Push-Button 'Close'
+    for ($i = 0; $i -lt 60 -and [Ui]::Dialogs($app).Count; $i++) { Start-Sleep -Milliseconds 250 }
+    return $t
+}
+function Uninstall-Silently {
+    [void](Invoke-Setup (Join-Path $inst 'Uninstall.exe') @('/S'))
+    for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath $inst); $i++) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Milliseconds 500
+}
+# Every name SAV uses in its data folder (docs/PRIVACY_POLICY.md), as stand-ins.
+$names = @('accounts.db', 'accounts.db-wal', 'accounts.db-shm', 'accounts.db-journal', 'accounts.db.tmp', 'accounts.db.bak', 'accounts.db.bak.1',
+    'accounts.db.bak.new', 'accounts.db.bak.tmp', 'accounts.db.bak.1.tmp', 'accounts.db.bak.1.owed', 'accounts.db.bak.kept-20260101-000000', 'accounts.db.bak.1.kept-20260101-000000-2',
+    'accounts.db.damaged-20260101-000000', 'accounts.db.damaged-20260101-000000-wal', 'accounts.before-rekey-20260101-000000.db', 'accounts.settings.json', 'accounts.settings.json.tmp',
+    'demo.db', 'demo.db.bak', 'demo.db.bak.1', 'demo.settings.json', 'errors.log', 'errors.log.1', 'catalog.json', 'catalog.json.bak', 'catalog.json.lock', 'appearance.txt', 'appearance.txt.lock',
+    'updates\update-state.json', 'updates\pending-update.json', 'updates\SAV_v1.0.4_Setup.exe', 'updates\SAV_v1.0.4_Setup.exe.partial', 'updates\SAV_v1.0.4_Portable_win-x64.zip')
+function Add-SeedData([string[]]$extra) {
+    foreach ($n in $names + $extra) {
+        if (-not $n) { continue }
+        $f = Join-Path $data $n
+        if (Test-Path -LiteralPath $f) { continue }   # SAV's own, possibly in use
+        New-Item -ItemType Directory -Force -Path (Split-Path $f) | Out-Null
+        [IO.File]::WriteAllText($f, "stand-in $n")
+    }
+}
+function Remove-AllData { if (Test-Path -LiteralPath $data) { cmd /c rd /s /q "$data" } }
+
+try {
+    Write-Log ("Windows " + [Environment]::OSVersion.Version + ", Windows Sandbox, no network")
+    # Smart App Control, if this Windows has it on. Only ever changed here, in a
+    # machine that is erased when it closes, and only when asked for.
+    $ci = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+    $sac = (Get-ItemProperty $ci -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+    Write-Log "Smart App Control state in this sandbox: $sac (1 is on)"
+    if ($sac -eq 1) {
+        foreach ($f in $old, $new) {
+            $blocked = $false
+            try { $p = Start-Process -FilePath $f -PassThru; Start-Sleep -Seconds 2; Stop-Process $p -Force -ErrorAction SilentlyContinue } catch { $blocked = $_.Exception.Message -like '*Application Control*' }
+            Write-Log "      $(Split-Path $f -Leaf) with it on: $(if ($blocked) { 'BLOCKED' } else { 'started' })"
+        }
+        if (-not (Test-Path 'C:\in\smart-app-control-off.txt')) { throw 'Smart App Control is on; see Start-Sandbox.ps1 -SmartAppControlOff' }
+        Set-ItemProperty $ci VerifiedAndReputablePolicyState 0 -Type DWord
+        & CiTool.exe --refresh -json | Out-Null
+        Start-Sleep -Seconds 3
+        Write-Log '      turned off inside this sandbox for the rest of the test'
+    }
+
+    # A decoy Steam: files and settings that nothing here may change.
+    New-Item -ItemType Directory -Force -Path "$steam\config", "$steam\userdata\decoy" | Out-Null
+    [IO.File]::WriteAllText("$steam\config\loginusers.vdf", "`"users`"`n{`n}`n")
+    [IO.File]::WriteAllText("$steam\config\config.vdf", "`"InstallConfigStore`"`n{`n}`n")
+    [IO.File]::WriteAllText("$steam\userdata\decoy\keep.txt", 'decoy')
+    New-Item -Force 'HKCU:\Software\Valve\Steam' | Out-Null
+    Set-ItemProperty 'HKCU:\Software\Valve\Steam' AutoLoginUser 'decoy'
+    Set-ItemProperty 'HKCU:\Software\Valve\Steam' RememberPassword 1 -Type DWord
+    Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/program files (x86)/steam'
+    $steamBefore = Get-SteamState
+
+    # ---- 1. the released 1.0.3, used once, then a failed and a clean update
+    Check ((Invoke-Setup $old @('/S')) -eq 0) '1  released 1.0.3 installs'
+    Start-Process $exe; $p = Wait-Sav
+    Check ($null -ne $p) '1  1.0.3 starts'
+    Stop-Sav
+    Check (Test-Path -LiteralPath "$data\accounts.db") '1  1.0.3 made its data'
+    $dataBefore = Get-Digest $data; $progBefore = Get-Digest $inst
+    $h = [IO.File]::Open("$inst\zh-Hant\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+    $code = Invoke-Setup $new @('/S', '/UPDATE'); $h.Dispose()
+    Check ($code -eq 5) "1  an update that cannot finish says so (exit $code, 5 expected)"
+    $p = Wait-Sav
+    Check ($null -ne $p -and $p.MainModule.FileVersionInfo.FileVersion -like '1.0.3*') '1  1.0.3 is started again after the failed update'
+    Stop-Sav
+    Check ((Get-Digest $inst) -eq $progBefore) '1  every 1.0.3 program file is back'
+    Check (-not (Test-Path -LiteralPath $link)) '1  the failed update put nothing on the desktop'
+    $code = Invoke-Setup $new @('/S', '/UPDATE')
+    Check ($code -eq 0) "1  the update installs (exit $code)"
+    $p = Wait-Sav
+    Check ($null -ne $p -and $p.MainModule.FileVersionInfo.FileVersion -like '1.0.4*') '1  1.0.4 starts by itself after the update, with the 1.0.3 data'
+    Save-Screen 'app-after-update'
+    Stop-Sav
+    Check (-not (Test-Path -LiteralPath $link)) '1  an update from inside SAV adds no desktop shortcut'
+
+    # ---- 2. an upgrade by hand: ticked, because 1.0.3 never asked
+    $dataBefore = Get-Digest $data
+    Install-ByHand 'upgrade' $null $false -Shots
+    Check $script:offered '2  upgrade by hand over an install that was never asked: box ticked'
+    Check $script:launchOffered '2  "Start" box ticked by default'
+    Check ($null -eq (Get-Process SteamAccountVault -ErrorAction SilentlyContinue)) '2  unticked "Start": SAV does not start'
+    Check (Test-Path -LiteralPath $link) '2  desktop shortcut created'
+    Check ((Get-Digest $data) -eq $dataBefore) '2  SAV data unchanged by the upgrade'
+    $linkBefore = (Get-FileHash -LiteralPath $link).Hash
+    $h = [IO.File]::Open("$inst\cs\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+    $code = Invoke-Setup $new @('/S', '/UPDATE'); $h.Dispose(); [void](Wait-Sav); Stop-Sav
+    Check ($code -eq 5 -and (Get-FileHash -LiteralPath $link).Hash -eq $linkBefore) '2  a failed update leaves the shortcuts alone'
+    $code = Invoke-Setup $new @('/S', '/UPDATE'); [void](Wait-Sav); Stop-Sav
+    Check ($code -eq 0 -and (Get-FileHash -LiteralPath $link).Hash -eq $linkBefore) '2  an update leaves the desktop shortcut byte for byte'
+    Check ((Get-LinkTarget "$menu\$app.lnk").TargetPath -eq $exe) '2  Start menu shortcut still there after the update'
+
+    # ---- 3. the user's earlier answer is respected
+    Remove-Item -LiteralPath $link
+    Install-ByHand 'again' $null $false
+    Check (-not $script:offered -and -not (Test-Path -LiteralPath $link)) '3  a deleted icon does not come back: box unticked, none created'
+    Install-ByHand 'again' $true $false
+    Check (Test-Path -LiteralPath $link) '3  ticking the box again creates it'
+    Install-ByHand 'again' $false $false
+    Check ($script:offered -and -not (Test-Path -LiteralPath $link)) '3  unticking it on an upgrade removes it'
+
+    # ---- 4. uninstall, default answer: the data stays
+    Install-ByHand 'again' $true $false
+    $dataBefore = Get-Digest $data
+    Open-Uninstaller
+    Check (Test-Checked (Wait-Control 'Keep my SAV data*')) '4  "Keep" is selected by default'
+    Check (-not (Test-Checked (Wait-Control 'Delete my SAV data*'))) '4  "Delete" is not'
+    Save-Screen 'uninstall-data-page'
+    Push-Button 'Uninstall'
+    $t = Complete-Uninstall 'uninstall-kept'
+    Check ($t -like '*were kept at*') '4  the closing message says the data was kept'
+    Check ((Get-Digest $data) -eq $dataBefore) '4  SAV data unchanged'
+    Check (-not (Test-Path -LiteralPath $inst)) '4  program folder removed'
+    Check (-not (Test-Path -LiteralPath $link) -and -not (Test-Path -LiteralPath $menu)) '4  desktop and Start menu shortcuts removed'
+    Check (-not (Test-Path $un) -and -not (Test-Path $reg)) '4  registry entries removed'
+
+    # ---- 5. a new install, every default, started from the last page
+    Install-ByHand 'fresh' $null $true
+    Check ($script:offered -and $script:launchOffered) '5  new install: both boxes ticked by default'
+    $p = Wait-Sav
+    Check ($null -ne $p -and $p.Path -eq $exe) '5  SAV starts from the last page'
+    Save-Screen 'app-from-finish-page'
+    Stop-Sav
+    $l = Get-LinkTarget $link
+    Check ($l.TargetPath -eq $exe -and $l.WorkingDirectory -eq $inst -and $l.IconLocation -like "$exe*") '5  desktop shortcut: target, folder and icon'
+    Check ((Get-LinkTarget "$menu\$app.lnk").TargetPath -eq $exe) '5  Start menu shortcut opens SAV'
+    Check ((Get-LinkTarget "$menu\Uninstall $app.lnk").TargetPath -eq "$inst\Uninstall.exe") '5  Start menu shortcut opens the uninstaller'
+    Start-Process -FilePath $link; $p = Wait-Sav
+    Check ($null -ne $p -and $p.Path -eq $exe) '5  the desktop shortcut starts SAV'
+    Stop-Sav
+    $u = Get-ItemProperty $un
+    Check ($u.DisplayName -eq $app -and $u.DisplayVersion -eq '1.0.4' -and $u.Publisher -eq 'sav-tools') '5  Installed apps: name, version, publisher'
+    Check ($u.DisplayIcon -eq $exe -and $null -ne [Drawing.Icon]::ExtractAssociatedIcon($exe)) '5  Installed apps: icon'
+    Check ($u.UninstallString -eq "`"$inst\Uninstall.exe`"" -and $u.InstallLocation -eq $inst -and $u.EstimatedSize -gt 100000) '5  Installed apps: uninstall command, folder, size'
+    Start-Process 'ms-settings:appsfeatures'; Start-Sleep -Seconds 12; Save-Screen 'installed-apps'
+    Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+
+    # ---- 6. "Delete" while a portable copy is using the data
+    [IO.Compression.ZipFile]::ExtractToDirectory('C:\in\new-portable.zip', 'C:\portable')
+    Start-Process (Get-ChildItem 'C:\portable' -Recurse -Filter SteamAccountVault.exe | Select-Object -First 1).FullName
+    Check ($null -ne (Wait-Sav)) '6  portable copy running'
+    Add-SeedData @('accounts.db.my own copy', 'my notes.txt', 'my folder\accounts.db')
+    $count = @(Get-ChildItem -LiteralPath $data -Recurse -File).Count
+    Open-Uninstaller; Push-Button 'Delete my SAV data'
+    Push-Button 'Uninstall'; [void](Wait-Control 'OK'); $t = Get-BoxText; Save-Screen 'delete-refused-running'; Push-Button 'OK'
+    Check ($t -like '*is running and is using this data*') '6  deleting is refused while a portable copy runs'
+    Check (@(Get-ChildItem -LiteralPath $data -Recurse -File).Count -ge $count -and (Test-Path -LiteralPath $exe)) '6  nothing deleted, nothing uninstalled'
+    Stop-Sav
+
+    # ---- 7. "Delete", first answered No, then Yes
+    Push-Button 'Uninstall'; [void](Wait-Control 'No'); $t = Get-BoxText; Save-Screen 'delete-confirm'; Push-Button 'No'
+    Check ($t -like '*cannot be undone*') '7  deleting asks again and says it cannot be undone'
+    Check ((Test-Path -LiteralPath "$data\accounts.db") -and (Test-Path -LiteralPath $exe)) '7  "No" goes back: nothing deleted, nothing uninstalled'
+    Push-Button 'Uninstall'; Push-Button 'Yes'
+    $t = Complete-Uninstall 'uninstall-deleted-with-own-files'
+    $left = @(Get-ChildItem -LiteralPath $data -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($data.Length + 1) } | Sort-Object)
+    Check (($left -join '|') -eq 'accounts.db.my own copy|my folder\accounts.db|my notes.txt') "7  only the user's own files are left ($($left -join ', '))"
+    Check ($t -like '*still holds files*') '7  the closing message says files are left'
+    Check (-not (Test-Path -LiteralPath $inst)) '7  program folder removed'
+
+    # ---- 8. "Delete" with nothing but SAV's files
+    Remove-AllData; [void](Invoke-Setup $new @('/S'))
+    Check (Test-Path -LiteralPath $link) '8  a new silent install creates the desktop shortcut'
+    Add-SeedData @()
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'
+    $t = Complete-Uninstall 'uninstall-deleted'
+    Check (-not (Test-Path -LiteralPath $data)) '8  every file SAV creates is deleted, and the folder'
+    Check ($t -like '*Your SAV data was deleted.*') '8  the closing message says so'
+
+    # ---- 9. links: nothing is deleted through one
+    [void](Invoke-Setup $new @('/S')); New-Item -ItemType Directory -Force 'C:\elsewhere', $data | Out-Null
+    [IO.File]::WriteAllText('C:\elsewhere\update-state.json', 'not SAV data')
+    [IO.File]::WriteAllText("$data\accounts.db", 'stand-in')
+    cmd /c mklink /J "$data\updates" 'C:\elsewhere' | Out-Null
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; [void](Complete-Uninstall '')
+    Check ((Test-Path 'C:\elsewhere\update-state.json') -and -not (Test-Path -LiteralPath "$data\accounts.db")) '9  "updates" is a link: its target is untouched'
+    Remove-AllData; [void](Invoke-Setup $new @('/S'))
+    [IO.File]::WriteAllText('C:\elsewhere\accounts.db', 'not SAV data')
+    cmd /c mklink /J "$data" 'C:\elsewhere' | Out-Null
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $t = Complete-Uninstall ''
+    Check ((Test-Path 'C:\elsewhere\accounts.db') -and $t -like '*NOT deleted*link*') '9  the data folder is a link: nothing deleted, and it says so'
+    cmd /c rd "$data"
+
+    # ---- 10. a database another program holds: the backups stay too
+    [void](Invoke-Setup $new @('/S')); Add-SeedData @()
+    $h = [IO.File]::Open("$data\accounts.db", 'Open', 'Read', 'Read'); $count = @(Get-ChildItem -LiteralPath $data -Recurse -File).Count
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $t = Complete-Uninstall ''; $h.Dispose()
+    Check (@(Get-ChildItem -LiteralPath $data -Recurse -File).Count -eq $count -and $t -like '*NOT deleted*another program*') '10 database in use: no backup deleted, and it says so'
+
+    # ---- 11. silent uninstall, and a shortcut of the user's own
+    [IO.File]::WriteAllText($link, 'the user made this')
+    [void](Invoke-Setup $new @('/S')); $dataBefore = Get-Digest $data
+    Check ([IO.File]::ReadAllText($link) -eq 'the user made this') "11 the user's own shortcut of the same name is not replaced"
+    Uninstall-Silently
+    Check (-not (Test-Path -LiteralPath $inst) -and (Get-Digest $data) -eq $dataBefore) '11 a silent uninstall keeps the data'
+    Check ((Test-Path -LiteralPath $link)) "11 the user's own shortcut survives the uninstall"
+    Remove-Item -LiteralPath $link; Remove-AllData
+    [void](Invoke-Setup $new @('/S')); Start-Process -FilePath (Join-Path $inst 'Uninstall.exe'); Push-Button 'Next >'
+    $t = Complete-Uninstall ''
+    Check ($t -notlike '*kept*' -and $t -notlike '*deleted*') '11 no SAV data: no question, and no claim about data'
+
+    Check ((Get-SteamState) -eq $steamBefore) '12 the decoy Steam folder and Steam settings are unchanged'
+}
+catch { $script:failed++; Write-Log "ABORTED  $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Screen 'aborted' }
+finally {
+    Write-Log "$($script:passed) passed, $($script:failed) failed"
+    [IO.File]::WriteAllText('C:\out\done.txt', $(if ($script:failed) { 'FAILED' } else { 'ALL PASS' }))
+    Start-Sleep -Seconds 2
+    shutdown.exe /s /t 0
+}

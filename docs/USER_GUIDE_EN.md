@@ -24,8 +24,9 @@ rather than pretend it worked.
 
 ## 2. First run
 
-- **Installed version:** run the installer, then open *Steam Account Vault* from
-  the Start menu.
+- **Installed version:** run the installer. It offers a desktop shortcut, and
+  its last page can start SAV for you. Later, open *Steam Account Vault* from
+  the desktop or the Start menu.
 - **Portable version:** unzip it anywhere and run `SteamAccountVault.exe`.
   Nothing is installed.
 
@@ -180,6 +181,10 @@ account. You do not need to change its offline preference in order to switch.
 Authenticode signature, although the update description is signed by this
 project. Check the file's SHA-256 against `SHA256SUMS.txt`.
 
+**Smart App Control blocks SAV.** Some Windows 11 PCs have this protection on.
+It blocks unsigned programs it does not know, and offers no "run anyway", so
+SAV cannot be installed or run there, portable version included.
+
 ---
 
 ## 10. Your data
@@ -200,11 +205,15 @@ database is ever missing or damaged, SAV tells you at startup and asks
 before restoring; the damaged file is kept, never deleted. Your Steam accounts
 are unaffected either way.
 
-**To remove the installed version,** use Windows Settings > Apps. SAV's local data
-is kept. **To remove the portable version,** close it and delete its folder.
+**To remove the installed version,** use Windows Settings > Apps. The uninstaller
+asks what to do with SAV's local data. **Keep** is selected; **Delete** asks you
+to confirm, and cannot be undone. A portable copy on the same Windows account
+uses the same data, so close it first and expect it to lose that data too. Files
+you put in the folder yourself are left alone. **To remove the portable
+version,** close it and delete its folder.
 
-Delete `%LOCALAPPDATA%\SteamAccountVault` **only** if you also want to lose your
-labels, groups, history, settings and local backups, and keep a copy first if
+Choose Delete, or delete `%LOCALAPPDATA%\SteamAccountVault` by hand, **only** if
+you also want to lose your labels, groups, history, settings and local backups, and keep a copy first if
 you might need them. None of this deletes your Steam accounts.
 
 ---

@@ -115,9 +115,9 @@ visibility.
 
 ## Removing everything
 
-Uninstall SAV from Windows Settings (or delete the folder you unzipped the
-portable copy into), then delete `%LOCALAPPDATA%\SteamAccountVault`, which
-the uninstaller deliberately keeps. That is all of it. Your Steam accounts and
+Uninstall SAV from Windows Settings and choose **Delete my SAV data** when asked;
+it is kept unless you do. For a portable copy, delete the folder you unzipped it
+into and `%LOCALAPPDATA%\SteamAccountVault`. That is all of it. Your Steam accounts and
 sessions are untouched, because SAV never held them.
 
 ## Children

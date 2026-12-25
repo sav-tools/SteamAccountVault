@@ -2,7 +2,8 @@
 ;
 ; Deliberately a PER-USER install (no elevation). SAV never needs administrator
 ; rights to run, and asking for them at install time would contradict that.
-; Everything goes under %LOCALAPPDATA%, exactly where the portable build writes.
+; Everything goes under %LOCALAPPDATA%, exactly where the portable build writes,
+; apart from the shortcuts: Start menu always, desktop if the user wants one.
 ;
 ; Build with:
 ;   makensis /DVERSION=0.9.0 /DSOURCE=<publish dir> installer\SAV_Setup.nsi
@@ -35,6 +36,10 @@ ManifestDPIAware true
 !define REGKEY      "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTNAME}"
 ; Written into $INSTDIR to mark it as a directory this installer created.
 !define OWNERMARK   ".sav-install"
+; SAV's own data. A constant on purpose: the uninstaller can delete in here,
+; so the path never comes from the registry or from $INSTDIR.
+!define DATADIR     "$LOCALAPPDATA\${SHORTNAME}"
+!define DESKTOPLINK "$DESKTOP\${APPNAME}.lnk"
 
 Name "${APPNAME} ${VERSION}"
 OutFile "${OUTFILE}"
@@ -54,12 +59,17 @@ ShowUnInstDetails show
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "Sections.nsh"
+!include "nsDialogs.nsh"
 
 !define MUI_ABORTWARNING
 !define MUI_ICON   "..\src\SAV.Desktop\Assets\sav.ico"
 !define MUI_UNICON "..\src\SAV.Desktop\Assets\sav.ico"
 
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
+
+!define MUI_COMPONENTSPAGE_SMALLDESC
+!insertmacro MUI_PAGE_COMPONENTS
 
 ; Validate the chosen directory when the user leaves the page, NOT in
 ; .onVerifyInstDir. That callback can only grey out the Next button, which
@@ -78,6 +88,7 @@ ShowUnInstDetails show
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.DataPage un.DataPageLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "English"
@@ -199,6 +210,13 @@ VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
 ; ---------------------------------------------------------------------------
 Var UpdateMode
 Var FilesTouched
+; 1: leave the desktop exactly as it is (an update, or a silent upgrade).
+Var DesktopLeave
+; Uninstaller only. 1 after the user chose to delete SAV's data AND confirmed.
+Var DeleteData
+Var DataResult
+Var RadioKeep
+Var RadioDelete
 
 ; The installer's own account of an update, read (and removed) by the next
 ; SAV start: "started:<v>" just before any program file is written,
@@ -272,6 +290,7 @@ Function .onInit
     Abort
   init_check:
   !insertmacro CheckNotRunningBody
+  Call InitDesktopChoice
 FunctionEnd
 
 ; Runs after ANY abort in the install section. Only if program files were
@@ -328,11 +347,152 @@ FunctionEnd
 
 Function un.onInit
   !insertmacro CheckNotRunningBody
+  StrCpy $DeleteData 0
+FunctionEnd
+
+; ------------------------------------------------- uninstall: keep or delete
+; SAV's own data is kept unless the user picks "delete" on this page and then
+; says yes to a question whose default is No. A silent uninstall never shows
+; the page, so it always keeps the data, and there is no switch to change that.
+
+; $R8 = 1 while any copy of SAV runs. The portable program uses the same data
+; folder and is not $INSTDIR's executable, so CheckNotRunningBody cannot see it.
+!macro SavIsRunning
+  StrCpy $R8 0
+  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\${SHORTNAME}.SingleInstance") p .r0'
+  ${If} $0 P<> 0
+    System::Call 'kernel32::CloseHandle(p r0)'
+    StrCpy $R8 1
+  ${EndIf}
+!macroend
+
+; Everything SAV writes beside one of its databases, by the names it uses.
+!macro DeleteDatabaseFiles BASE
+  Delete "${DATADIR}\${BASE}.db-wal"
+  Delete "${DATADIR}\${BASE}.db-shm"
+  Delete "${DATADIR}\${BASE}.db-journal"
+  Delete "${DATADIR}\${BASE}.db.tmp"
+  Delete "${DATADIR}\${BASE}.db.new"
+  Delete "${DATADIR}\${BASE}.db.kept-*"
+  Delete "${DATADIR}\${BASE}.db.damaged-*"
+  Delete "${DATADIR}\${BASE}.db.bak"
+  Delete "${DATADIR}\${BASE}.db.bak.tmp"
+  Delete "${DATADIR}\${BASE}.db.bak.new"
+  Delete "${DATADIR}\${BASE}.db.bak.kept-*"
+  Delete "${DATADIR}\${BASE}.db.bak.1"
+  Delete "${DATADIR}\${BASE}.db.bak.1.tmp"
+  Delete "${DATADIR}\${BASE}.db.bak.1.owed"
+  Delete "${DATADIR}\${BASE}.db.bak.1.kept-*"
+  Delete "${DATADIR}\${BASE}.settings.json"
+  Delete "${DATADIR}\${BASE}.settings.json.tmp"
+!macroend
+
+Function un.DataPage
+  StrCpy $DeleteData 0
+  IfFileExists "${DATADIR}\*.*" +2 0
+    Abort          ; nothing saved, nothing to ask
+  !insertmacro MUI_HEADER_TEXT "Your SAV data" "Keep or delete what SAV saved on this PC."
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateRadioButton} 0 0 100% 12u "&Keep my SAV data (recommended)"
+  Pop $RadioKeep
+  ${NSD_CreateLabel} 12u 13u -12u 26u "Your account list, labels, groups, notes, settings and local backups stay in ${DATADIR}. SAV finds them again if you reinstall it."
+  Pop $0
+  ${NSD_CreateRadioButton} 0 46u 100% 12u "&Delete my SAV data"
+  Pop $RadioDelete
+  ${NSD_CreateLabel} 12u 59u -12u 34u "Deletes all of it for good, including the local backups. A portable copy of SAV uses the same data and would lose it too."
+  Pop $0
+  ${NSD_CreateLabel} 0 102u 100% 26u "Steam is not touched either way. Your Steam accounts, remembered sign-ins and games stay as they are."
+  Pop $0
+  ${NSD_Check} $RadioKeep
+  nsDialogs::Show
+FunctionEnd
+
+Function un.DataPageLeave
+  StrCpy $DeleteData 0
+  ${NSD_GetState} $RadioDelete $0
+  ${If} $0 = ${BST_CHECKED}
+    !insertmacro SavIsRunning
+    ${If} $R8 = 1
+      MessageBox MB_OK|MB_ICONEXCLAMATION "A copy of ${APPNAME} is running and is using this data. Close it, including the tray icon, and try again."
+      Abort
+    ${EndIf}
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Delete your SAV data for good?$\n$\nYour account list, labels, groups, notes, settings and local backups in$\n${DATADIR}$\nwill be deleted. This cannot be undone.$\n$\nYour Steam accounts are not affected." IDYES +2
+      Abort        ; back to the page, nothing decided
+    StrCpy $DeleteData 1
+  ${EndIf}
+FunctionEnd
+
+; $R7 = 1 only for a real folder. A junction or link, or anything Windows will
+; not describe, is 0: nothing is ever deleted THROUGH it.
+!macro IsRealFolder PATH
+  StrCpy $R7 0
+  System::Call 'kernel32::GetFileAttributesW(w "${PATH}") i .r0'
+  ${If} $0 <> -1
+    IntOp $1 $0 & 0x400
+    IntOp $2 $0 & 0x10
+    ${If} $1 = 0
+    ${AndIf} $2 <> 0
+      StrCpy $R7 1
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Deletes the files SAV creates, by name, then each folder only if that left
+; it empty. Never RMDir /r: a file the user put there stays, and so does the
+; folder around it. $DataResult says what happened, for the closing message.
+Function un.DeleteSavData
+  !insertmacro SavIsRunning
+  ${If} $R8 = 1
+    StrCpy $DataResult "running"
+    Return
+  ${EndIf}
+  !insertmacro IsRealFolder "${DATADIR}"
+  ${If} $R7 = 0
+    StrCpy $DataResult "link"
+    Return
+  ${EndIf}
+
+  ; The database first. If it is in use it stays, and so must every backup.
+  Delete "${DATADIR}\accounts.db"
+  IfFileExists "${DATADIR}\accounts.db" 0 +3
+    StrCpy $DataResult "locked"
+    Return
+  !insertmacro DeleteDatabaseFiles "accounts"
+  Delete "${DATADIR}\accounts.before-rekey-*.db*"
+  Delete "${DATADIR}\demo.db"
+  !insertmacro DeleteDatabaseFiles "demo"
+  Delete "${DATADIR}\errors.log"
+  Delete "${DATADIR}\errors.log.1"
+  ; Left by the 0.3 to 0.5 previews; nothing reads them now.
+  Delete "${DATADIR}\catalog.json"
+  Delete "${DATADIR}\catalog.json.bak"
+  Delete "${DATADIR}\catalog.json.lock"
+  Delete "${DATADIR}\appearance.txt"
+  Delete "${DATADIR}\appearance.txt.lock"
+
+  !insertmacro IsRealFolder "${DATADIR}\updates"
+  ${If} $R7 = 1
+    Delete "${DATADIR}\updates\update-state.json"
+    Delete "${DATADIR}\updates\update-state.json.tmp"
+    Delete "${DATADIR}\updates\pending-update.json"
+    Delete "${DATADIR}\updates\pending-update.json.tmp"
+    Delete "${DATADIR}\updates\SAV_v*_Setup.exe"
+    Delete "${DATADIR}\updates\SAV_v*_Setup.exe.partial"
+    Delete "${DATADIR}\updates\SAV_v*_Portable_win-x64.zip"
+    Delete "${DATADIR}\updates\SAV_v*_Portable_win-x64.zip.partial"
+    RMDir "${DATADIR}\updates"
+  ${EndIf}
+  RMDir "${DATADIR}"
+  StrCpy $DataResult "deleted"
+  IfFileExists "${DATADIR}\*.*" 0 +2
+    StrCpy $DataResult "left"
 FunctionEnd
 
 ; ------------------------------------------------------------------ install
 
-Section "Install"
+Section "${APPNAME}" SecMain
+  SectionIn RO
   ; Re-check here, because a silent install never shows the directory page.
   !insertmacro CheckInstDirBody
   StrCmp $R9 "" dirok
@@ -409,6 +569,66 @@ Section "Install"
   update_done:
 SectionEnd
 
+Section "Desktop shortcut" SecDesktop
+SectionEnd
+
+; Always runs, because unticking the box on an upgrade must also remove the
+; shortcut an earlier install made. "DesktopShortcut" records the choice: 1
+; when the shortcut on the desktop is this installer's own, 0 when the user
+; said no. Only a recorded shortcut is ever replaced or removed; a shortcut
+; of the same name that the user made is theirs.
+Section "-DesktopChoice"
+  StrCmp $DesktopLeave 1 desktop_done
+  ReadRegDWORD $0 HKCU "Software\${SHORTNAME}" "DesktopShortcut"
+  ${If} ${SectionIsSelected} ${SecDesktop}
+    ${If} $0 != 1
+    ${AndIf} ${FileExists} "${DESKTOPLINK}"
+      DetailPrint "A shortcut named ${APPNAME} is already on the desktop; left as it is."
+    ${Else}
+      SetOutPath "$INSTDIR"
+      CreateShortCut "${DESKTOPLINK}" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
+      WriteRegDWORD HKCU "Software\${SHORTNAME}" "DesktopShortcut" 1
+    ${EndIf}
+  ${Else}
+    ${If} $0 = 1
+      Delete "${DESKTOPLINK}"
+    ${EndIf}
+    WriteRegDWORD HKCU "Software\${SHORTNAME}" "DesktopShortcut" 0
+  ${EndIf}
+  desktop_done:
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The program and its Start menu entry."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Puts a ${APPNAME} icon on your desktop."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; How the "Desktop shortcut" box starts. New install: ticked. Upgrade: the
+; earlier choice, and unticked if the user has since deleted the icon; ticked
+; when there was no choice to make yet (1.0.3 and earlier). An update from
+; inside SAV and a silent upgrade ask nobody, so they change nothing.
+Function InitDesktopChoice
+  StrCpy $DesktopLeave 0
+  ${If} $UpdateMode = 1
+    StrCpy $DesktopLeave 1
+    Return
+  ${EndIf}
+  ReadRegStr $0 HKCU "${REGKEY}" "InstallLocation"
+  StrCmp $0 "" initdesk_done
+  ${If} ${Silent}
+    StrCpy $DesktopLeave 1
+    Return
+  ${EndIf}
+  ClearErrors
+  ReadRegDWORD $0 HKCU "Software\${SHORTNAME}" "DesktopShortcut"
+  IfErrors initdesk_done
+  ${If} $0 = 0
+  ${OrIfNot} ${FileExists} "${DESKTOPLINK}"
+    !insertmacro UnselectSection ${SecDesktop}
+  ${EndIf}
+  initdesk_done:
+FunctionEnd
+
 ; ---------------------------------------------------------------- uninstall
 
 ; Removes one subdirectory of $INSTDIR if it exists.
@@ -452,27 +672,60 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
   RMDir  "$SMPROGRAMS\${APPNAME}"
+  ReadRegDWORD $0 HKCU "Software\${SHORTNAME}" "DesktopShortcut"
+  ${If} $0 = 1
+    Delete "${DESKTOPLINK}"
+  ${EndIf}
 
   ; The Uninstall entry is wholly ours, so it goes entirely.
   DeleteRegKey HKCU "${REGKEY}"
 
   ; Software\SteamAccountVault is NOT necessarily wholly ours -- it is the
   ; natural place for anything else to keep settings under the same name, and
-  ; DeleteRegKey would take all of it. Remove only the two values the installer
+  ; DeleteRegKey would take all of it. Remove only the values the installer
   ; writes, then drop the key just if nothing else is left. Same reasoning as
   ; the $INSTDIR ownership check above: delete what you put there, not what you
   ; happen to find.
   DeleteRegValue HKCU "Software\${SHORTNAME}" "InstallDir"
   DeleteRegValue HKCU "Software\${SHORTNAME}" "Version"
   DeleteRegValue HKCU "Software\${SHORTNAME}" "UpdateResult"
+  DeleteRegValue HKCU "Software\${SHORTNAME}" "DesktopShortcut"
   DeleteRegKey /ifempty HKCU "Software\${SHORTNAME}"
 
-  ; The user's own account list is deliberately LEFT BEHIND. It is their data,
-  ; it contains no credentials, and a reinstall should find it. The uninstaller
-  ; says where it is rather than deleting it silently.
-  DetailPrint "Removed. Account list kept at $LOCALAPPDATA\${SHORTNAME}."
+  ; The user's own account list stays unless they chose otherwise and confirmed
+  ; it. It is their data, it contains no credentials, and a reinstall should
+  ; find it. The closing message says what is true NOW, not what was asked for.
+  StrCpy $DataResult "kept"
+  ${If} $DeleteData = 1
+    Call un.DeleteSavData
+  ${ElseIfNot} ${FileExists} "${DATADIR}\*.*"
+    StrCpy $DataResult "none"
+  ${EndIf}
+  ${Switch} $DataResult
+    ${Case} "none"
+      StrCpy $R6 "Your Steam accounts are unaffected."
+      ${Break}
+    ${Case} "deleted"
+      StrCpy $R6 "Your SAV data was deleted. Your Steam accounts are unaffected."
+      ${Break}
+    ${Case} "left"
+      StrCpy $R6 "Your SAV data was deleted, but this folder still holds files that SAV did not create or could not delete:$\n${DATADIR}$\n$\nYour Steam accounts are unaffected."
+      ${Break}
+    ${Case} "running"
+      StrCpy $R6 "Your SAV data was NOT deleted, because a copy of ${APPNAME} is running. It is still at:$\n${DATADIR}"
+      ${Break}
+    ${Case} "locked"
+      StrCpy $R6 "Your SAV data was NOT deleted, because another program is using it. It is still at:$\n${DATADIR}"
+      ${Break}
+    ${Case} "link"
+      StrCpy $R6 "Your SAV data was NOT deleted, because its folder is a link to somewhere else:$\n${DATADIR}"
+      ${Break}
+    ${Default}
+      StrCpy $R6 "Your account list and backups were kept at:$\n${DATADIR}$\n$\nYour Steam accounts are unaffected."
+  ${EndSwitch}
+  DetailPrint "Removed. SAV data: $DataResult (${DATADIR})."
   IfSilent +2
-    MessageBox MB_OK|MB_ICONINFORMATION "${APPNAME} has been removed.$\n$\nYour account list and backups were kept at:$\n$LOCALAPPDATA\${SHORTNAME}$\n$\nDelete that folder if you want them gone. Your Steam accounts are unaffected."
+    MessageBox MB_OK|MB_ICONINFORMATION "${APPNAME} has been removed.$\n$\n$R6"
   Return
 
   notours:

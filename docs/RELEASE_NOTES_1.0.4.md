@@ -3,13 +3,19 @@
 ## English
 
 **A security maintenance release.** It replaces two outdated components inside
-SAV. Nothing you see or use changes.
+SAV, and makes installing and removing it clearer. SAV itself looks and works
+as before.
 
 - **.NET runtime 10.0.16** (was 10.0.15). The runtime ships inside SAV, so
   Windows Update does not update it. This version closes six published security
   advisories that name it.
 - **SQLite 3.55.0** (was 3.53.4), the library that stores your account list.
   Version 3.54.0 fixed ten published security problems.
+- **Desktop shortcut.** The installer offers one, ticked by default. The Start
+  menu entry stays.
+- **Your choice when uninstalling.** The uninstaller asks whether to keep your
+  SAV data or delete it. It keeps it unless you choose and confirm otherwise.
+  Steam is never touched.
 - **Cleaner upgrades.** An upgrade now removes program files that the new
   version no longer has. Files you put in the folder yourself are left alone.
 - **Safer failed updates.** If an update fails part-way, every old file is put
@@ -29,7 +35,8 @@ with this version. The code that switches accounts is the same. Details: `docs/T
 
 SAV has been able to update itself since 1.0.3. From 1.0.2 or earlier, install
 1.0.4 by hand over it. The installer is not Authenticode-signed, so Windows
-SmartScreen may warn. Verify `SHA256SUMS.txt`.
+SmartScreen may warn. Verify `SHA256SUMS.txt`. On a PC with Smart App Control
+on, Windows blocks SAV and offers no way round it.
 
 What 1.0.3 added -- in-app updates and the fixes from two independent reviews --
 is in `docs/RELEASE_NOTES_1.0.3.md`.
@@ -38,13 +45,16 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 
 ## العربية
 
-**إصدار صيانة أمنية.** يستبدل مكوّنين قديمين داخل <span dir="ltr">SAV</span>. لا يتغيّر أي شيء تراه أو
-تستخدمه.
+**إصدار صيانة أمنية.** يستبدل مكوّنين قديمين داخل <span dir="ltr">SAV</span>، ويجعل تثبيته وإزالته أوضح.
+أما البرنامج نفسه فيبقى شكله وعمله كما كانا.
 
 - **بيئة تشغيل <span dir="ltr">.NET 10.0.16</span>** (كانت <span dir="ltr">10.0.15</span>). تأتي هذه البيئة داخل <span dir="ltr">SAV</span>، لذلك لا
   يحدّثها <span dir="ltr">Windows Update</span>. يغلق هذا الإصدار ستة تنبيهات أمنية منشورة تخصّها.
 - **<span dir="ltr">SQLite 3.55.0</span>** (كانت <span dir="ltr">3.53.4</span>)، وهي المكتبة التي تحفظ قائمة حساباتك. أصلح
   إصدارها <span dir="ltr">3.54.0</span> عشر مشكلات أمنية منشورة.
+- **اختصار على سطح المكتب.** يعرضه المثبّت، وهو مفعّل افتراضيًا. ويبقى اختصار قائمة ابدأ.
+- **القرار لك عند إلغاء التثبيت.** يسألك برنامج الإزالة هل تحتفظ ببيانات <span dir="ltr">SAV</span> أم تحذفها.
+  ويحتفظ بها ما لم تختر الحذف وتؤكّده. ولا يُمسّ <span dir="ltr">Steam</span> أبدًا.
 - **ترقية أنظف.** تزيل الترقية الآن ملفات البرنامج التي لم يعد الإصدار الجديد
   يحتويها. أما الملفات التي وضعتها أنت في المجلد فتبقى كما هي.
 - **تحديث فاشل أكثر أمانًا.** إذا فشل التحديث في منتصفه تعود كل الملفات القديمة إلى
@@ -63,7 +73,8 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 
 يستطيع <span dir="ltr">SAV</span> تحديث نفسه منذ الإصدار <span dir="ltr">1.0.3</span>. إن كان لديك <span dir="ltr">1.0.2</span> أو أقدم فثبّت
 <span dir="ltr">1.0.4</span> يدويًا فوقه. المثبّت غير موقَّع بتوقيع <span dir="ltr">Authenticode</span>، وقد يظهر تحذير
-<span dir="ltr">SmartScreen</span>. تحقّق من <span dir="ltr">`SHA256SUMS.txt`</span>.
+<span dir="ltr">SmartScreen</span>. تحقّق من <span dir="ltr">`SHA256SUMS.txt`</span>. وإذا كانت ميزة <span dir="ltr">Smart App Control</span> مفعّلة
+على الجهاز فإن ويندوز يحظر <span dir="ltr">SAV</span> ولا يتيح تجاوز الحظر.
 
 ما أضافه الإصدار <span dir="ltr">1.0.3</span> موجود في <span dir="ltr">`docs/RELEASE_NOTES_1.0.3.md`</span>.
 

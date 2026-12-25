@@ -112,9 +112,11 @@ signature yourself.
 
 ## Running it
 
-**Installed:** start *Steam Account Vault* from the Start menu. Uninstall it
-from Windows Settings > Apps; your data in `%LOCALAPPDATA%\SteamAccountVault`
-is left in place.
+**Installed:** start *Steam Account Vault* from the desktop icon, if you kept
+that option in the installer, or from the Start menu. Uninstall it from Windows
+Settings > Apps. The uninstaller asks whether to keep or delete your data in
+`%LOCALAPPDATA%\SteamAccountVault`; it keeps it unless you choose otherwise.
+Steam is not touched either way.
 
 **Portable:** unzip anywhere and run `SteamAccountVault.exe`. Nothing is
 installed. SAV keeps its own data in `%LOCALAPPDATA%\SteamAccountVault`, the
@@ -177,6 +179,9 @@ SAV cannot delete a Steam account. An account you do not want to see can be
   Windows Authenticode signature (see
   [the difference](#signed-updates-unsigned-windows-files)). Check the SHA-256
   first.
+- **"Smart App Control blocked an app that may be unsafe."** Some Windows 11 PCs
+  have Smart App Control on. It blocks unsigned programs it does not know, with
+  no "run anyway", so SAV cannot be installed or run there.
 - **"Steam is asking for authentication."** Steam no longer has a usable
   remembered session for that account. Sign in to it yourself in the official
   Steam client, with *Remember my password* ticked. SAV never asks for, sees or

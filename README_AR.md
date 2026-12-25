@@ -104,9 +104,10 @@ Get-FileHash .\SAV_v1.0.4_Setup.exe -Algorithm SHA256
 
 ## التشغيل
 
-**النسخة المثبّتة:** شغّل *<span dir="ltr">Steam Account Vault</span>* من قائمة ابدأ. ولإزالته استخدم
-إعدادات <span dir="ltr">Windows</span> > التطبيقات؛ وتبقى بياناتك في <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault`</span>
-كما هي.
+**النسخة المثبّتة:** شغّل *<span dir="ltr">Steam Account Vault</span>* من أيقونة سطح المكتب، إن أبقيت هذا الخيار
+في المثبّت، أو من قائمة ابدأ. ولإزالته استخدم إعدادات <span dir="ltr">Windows</span> > التطبيقات. يسألك برنامج
+الإزالة هل تحتفظ ببياناتك في <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault`</span> أم تحذفها، ويحتفظ بها ما لم تختر
+غير ذلك. ولا يُمسّ <span dir="ltr">Steam</span> في الحالتين.
 
 **النسخة المحمولة:** فُكّ الضغط في أي مجلد وشغّل <span dir="ltr">`SteamAccountVault.exe`</span> دون تثبيت. تُحفظ بيانات البرنامج المحلية في <span dir="ltr">`%LOCALAPPDATA%\SteamAccountVault`</span>.
 
@@ -161,6 +162,8 @@ Get-FileHash .\SAV_v1.0.4_Setup.exe -Algorithm SHA256
 
 - **يحذّر <span dir="ltr">Windows SmartScreen</span> من الملف.** قد يظهر هذا التحذير لأن المثبّت والملف التنفيذي لا يحملان توقيع <span dir="ltr">Authenticode</span>
   (راجع قسم توقيع التحديثات أدناه). تحقّق من قيمة <span dir="ltr">SHA-256</span> أولًا.
+- **تحظر ميزة <span dir="ltr">Smart App Control</span> البرنامج.** تكون هذه الحماية مفعّلة على بعض أجهزة <span dir="ltr">Windows 11</span>. وهي تحظر البرامج
+  غير الموقّعة التي لا تعرفها، ولا تتيح خيار التشغيل رغم ذلك، لذلك لا يمكن تثبيت <span dir="ltr">SAV</span> أو تشغيله عليها.
 - **«يطلب <span dir="ltr">Steam</span> المصادقة».** لم تعد لدى <span dir="ltr">Steam</span> جلسة محفوظة صالحة لهذا الحساب.
   سجّل الدخول إليه بنفسك في عميل <span dir="ltr">Steam</span> الرسمي مع تفعيل «تذكّر كلمة المرور». لا يطلب
   <span dir="ltr">SAV</span> كلمة مرورك ولا رموز <span dir="ltr">Steam Guard</span>، ولا يراها ولا يحفظها.
