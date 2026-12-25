@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 1.0.4 · 2026-12-23 (first written for 0.9.0, 2026-12-07)
+Version 1.0.4 · 2026-12-25 (first written for 0.9.0, 2026-12-07)
 
 ## The short version
 

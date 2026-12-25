@@ -26,7 +26,7 @@ whole suite was run again.
 | Recovery grid: damaged, missing and locked database files | 1,152 of 1,152 rows clean |
 | What the finished build ships (`tools/Test-ShippedDependencies.ps1`) | .NET 10.0.16, SQLite 3.55.0, 13 packages and runtime packs with 0 published advisories. The same check fails on 1.0.3, as it should |
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
-| Installer over the released 1.0.3 files, separate test identity | 46 of 46 pass |
+| Installer over the released 1.0.3 files, separate test identity | 47 of 47 pass |
 | In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
 | Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 56 of 56 pass, with Smart App Control turned off there |
 | The same installers with Smart App Control on | **Blocked by Windows**, both of them |
@@ -60,8 +60,8 @@ language folder being written stayed on the new version, 11 files, even when the
 lock was gone before the last retry. It is fixed, and the test was seen to fail
 without the fix. Both update tests were run again after it.
 
-The unit tests, the PowerShell suite and the recovery grid ran before that
-installer fix. They do not use the installer.
+The recovery grid ran before that installer fix and the other installer
+changes. It does not use the installer, and the code it tests is the same.
 
 ## Not tested when this was written
 

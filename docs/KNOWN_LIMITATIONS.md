@@ -1,6 +1,6 @@
 # Known Limitations
 
-Version 1.0.4, 2026-12-23. Read this before relying on SAV.
+Version 1.0.4, 2026-12-25. Read this before relying on SAV.
 
 ## The short list
 
