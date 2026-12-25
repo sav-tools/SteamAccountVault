@@ -149,6 +149,24 @@ public sealed class UserPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void A_link_left_at_the_temporary_name_is_not_written_through()
+    {
+        var other = Path.Combine(_dir, "someone-elses.txt");
+        File.WriteAllText(other, "not SAV's");
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe")
+               {
+                   ArgumentList = { "/c", "mklink", "/H", UserPreferences.PathFor(Db) + ".tmp", other },
+                   UseShellExecute = false, RedirectStandardOutput = true,
+               })!) p.WaitForExit();
+        Assert.True(File.Exists(UserPreferences.PathFor(Db) + ".tmp"), "no hard link was made");
+
+        Assert.True(new UserPreferences { Language = "ar" }.Save(Db));
+
+        Assert.Equal("not SAV's", File.ReadAllText(other));
+        Assert.Equal("ar", UserPreferences.Load(Db).Language);
+    }
+
+    [Fact]
     public void The_demo_and_the_real_app_do_not_share_one_settings_file()
     {
         // They live in the SAME folder, separated only by filename. While the

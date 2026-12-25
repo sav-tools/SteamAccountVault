@@ -21,6 +21,9 @@ as before.
 - **Safer failed updates.** If an update fails part-way, every old file is put
   back. Before, up to one language folder could stay on the new version.
 
+- **Damaged Steam files.** A badly damaged Steam settings file could freeze
+  SAV's window. It no longer can.
+
 No attack on SAV through these components is known. They were found by an
 outside review before 1.0.3 was published, so 1.0.3 was signed but never
 released.
@@ -31,7 +34,8 @@ remembered sessions are not touched. The database format is unchanged.
 **How far this has been tested.** Everything was built and tested on one Windows
 11 machine; no second machine and no Windows 10 system have run it. When
 these files were built, the real Steam switches had been made with 1.0.3, not
-with this version. The code that switches accounts is the same. Details: `docs/TEST_REPORT_1.0.4.md`.
+with this version. The code that switches accounts is the same; only the reading
+of damaged Steam files changed. Details: `docs/TEST_REPORT_1.0.4.md`.
 
 SAV has been able to update itself since 1.0.3. From 1.0.2 or earlier, install
 1.0.4 by hand over it. The installer is not Authenticode-signed, so Windows
@@ -59,6 +63,8 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
   يحتويها. أما الملفات التي وضعتها أنت في المجلد فتبقى كما هي.
 - **تحديث فاشل أكثر أمانًا.** إذا فشل التحديث في منتصفه تعود كل الملفات القديمة إلى
   مكانها. كان من الممكن سابقًا أن يبقى مجلد لغة واحد على الإصدار الجديد.
+- **ملفات <span dir="ltr">Steam</span> التالفة.** كان ملف إعدادات شديد التلف من <span dir="ltr">Steam</span> قد يجمّد نافذة <span dir="ltr">SAV</span>، ولم يعد
+  ذلك ممكنًا.
 
 لا يُعرف أي هجوم على <span dir="ltr">SAV</span> عبر هذين المكوّنين. اكتشفتهما مراجعة خارجية قبل نشر
 <span dir="ltr">1.0.3</span>، لذلك وُقِّع ذلك الإصدار ولم يُنشر.
@@ -68,7 +74,7 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 
 **مدى الاختبار.** بُني كل شيء واختُبر على جهاز واحد يعمل بنظام <span dir="ltr">Windows 11</span>؛ ولم يُشغَّل
 على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. وعند بناء هذه الملفات كانت عمليات التبديل الحقيقية في <span dir="ltr">Steam</span> قد أُجريت بالإصدار
-<span dir="ltr">1.0.3</span> وليس بهذا الإصدار، والشيفرة التي تبدّل الحسابات هي نفسها. التفاصيل في
+<span dir="ltr">1.0.3</span> وليس بهذا الإصدار، والشيفرة التي تبدّل الحسابات هي نفسها، ولم يتغيّر سوى قراءة ملفات <span dir="ltr">Steam</span> التالفة. التفاصيل في
 <span dir="ltr">`docs/TEST_REPORT_1.0.4.md`</span>.
 
 يستطيع <span dir="ltr">SAV</span> تحديث نفسه منذ الإصدار <span dir="ltr">1.0.3</span>. إن كان لديك <span dir="ltr">1.0.2</span> أو أقدم فثبّت

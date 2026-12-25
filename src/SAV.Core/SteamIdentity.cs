@@ -45,7 +45,8 @@ public readonly record struct SteamIdentity
     public static bool TryParseSteamId64(string? text, out SteamIdentity identity)
     {
         identity = default;
-        if (!ulong.TryParse(text, out var raw) || raw < SteamId64Base) return false;
+        // The base itself is AccountID zero, which means "no account".
+        if (!ulong.TryParse(text, out var raw) || raw <= SteamId64Base) return false;
         var account = raw - SteamId64Base;
         if (account > uint.MaxValue) return false;
         identity = new SteamIdentity((uint)account);

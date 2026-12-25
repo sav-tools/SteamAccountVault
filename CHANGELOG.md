@@ -28,6 +28,13 @@ or database format changes, and how SAV switches accounts is untouched. 1.0.3 wa
   Steam.
 
 ### Fixed
+- **A damaged Steam file could freeze SAV.** Very long runs of blank lines in
+  `config.vdf` held the window. Found by a new hostile-input test.
+- **An unusable account list says so.** One kind of damaged `loginusers.vdf`
+  gave an empty list with no reason, and Steam's number for "no account" was
+  listed as an account.
+- **Saving settings never writes through a link** left under its temporary
+  file name.
 - **An upgrade removes program files the new version no longer has.** One
   runtime file carries its build number in its name. Without this, the old one
   would have stayed in the program folder, also after uninstalling.
@@ -45,6 +52,8 @@ or database format changes, and how SAV switches accounts is untouched. 1.0.3 wa
 - `global.json` refuses an SDK older than 10.0.405, which carries 10.0.16.
 - `tools/installer-test` drives the real installer and uninstaller pages inside
   Windows Sandbox. Deleting data is tested only there.
+- Two real Windows users and hostile input were tested in Windows Sandbox
+  against the shipped files; see `docs/TEST_REPORT_1.0.4.md`.
 - The upgrade test starts from the released 1.0.3 files and also covers a
   failed update with rollback.
 

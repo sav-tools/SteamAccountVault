@@ -114,6 +114,9 @@ public sealed class UserPreferences
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // Created, never opened: a link left under this name is removed
+            // rather than written through, as the updater does.
+            File.Delete(temporary);
             File.WriteAllText(
                 temporary,
                 JsonSerializer.Serialize(

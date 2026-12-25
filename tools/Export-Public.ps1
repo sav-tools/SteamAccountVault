@@ -60,7 +60,8 @@ $includeExact = @(
     'prototype/Check-NoIdentifiers.ps1', 'prototype/Run-Tests.ps1', 'prototype/SteamAccountVault.psm1'
 )
 $includePrefix = @('src/', 'tests/', 'installer/', '.github/', 'docs/',
-    'tools/SAV.ReleaseSigner/', 'tools/recovery-grid/', 'tools/upgrade-test/', 'tools/installer-test/')
+    'tools/SAV.ReleaseSigner/', 'tools/recovery-grid/', 'tools/upgrade-test/', 'tools/installer-test/',
+    'tools/security-test/')
 
 function Get-Class([string]$rel) {
     if ($excludeExact -ccontains $rel) { return 'exclude' }

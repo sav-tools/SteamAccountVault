@@ -96,6 +96,65 @@ public class LoginUsersRobustnessTests : IDisposable
             account.LastSeen);
     }
 
+    private WindowsSteamAdapter AdapterOver(string loginUsers, string? config = null)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "config"));
+        File.WriteAllText(Path.Combine(_folder, "config", "loginusers.vdf"), loginUsers);
+        if (config is not null) File.WriteAllText(Path.Combine(_folder, "config", "config.vdf"), config);
+        return new WindowsSteamAdapter(_folder);
+    }
+
+    private const string Nameless = "\"users\"\n{\n\"76561197960270172\"\n{\n\"PersonaName\" \"P\"\n}\n}\n";
+
+    [Fact]
+    public void A_users_entry_that_is_a_value_is_explained_not_shown_as_an_empty_list()
+    {
+        var adapter = AdapterOver("\"users\" \"x\"\n");
+
+        Assert.Empty(adapter.GetRememberedAccounts());
+        Assert.False(string.IsNullOrEmpty(adapter.AccountListError));
+    }
+
+    [Fact]
+    public void The_number_that_means_no_account_is_not_listed_as_one()
+    {
+        var none = SteamIdentity.SteamId64Base.ToString();
+        var adapter = AdapterOver($"\"users\"\n{{\n\"{none}\"\n{{\n\"AccountName\" \"x\"\n}}\n}}\n");
+
+        Assert.Empty(adapter.GetRememberedAccounts());
+    }
+
+    /// <summary>
+    /// SAV reads this file on the window's own thread, at start and every five
+    /// seconds. Blank lines before a brace whose entry is not what is looked
+    /// for used to cost the square of their number: minutes at this size.
+    /// </summary>
+    [Theory]
+    [InlineData(400_000, 0)]
+    [InlineData(0, 400_000)]
+    [InlineData(200_000, 200_000)]
+    public async Task A_name_map_full_of_blank_lines_does_not_hold_the_window(int before, int after)
+    {
+        var adapter = AdapterOver(Nameless,
+            "\"Accounts\"\n{\n\"a\"\n" + new string('\n', before) + "{\n" + new string('\n', after)
+            + "\"Other\" \"1\"\n}\n}\n");
+
+        var read = Task.Run(adapter.GetRememberedAccounts);
+        Assert.Same(read, await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(10))));
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void Names_still_come_from_the_name_map(string newline)
+    {
+        var adapter = AdapterOver(Nameless, string.Join(newline,
+            "\"Accounts\"", "{", "\t\"first\"", "\t{", $"\t\t\"SteamID\"\t\t\"{SteamIdentity.SteamId64Base + 4445}\"", "\t}",
+            "\t\"second\"", "", "\t{", "", "\t\t\"SteamID\"\t\t\"76561197960270172\"", "\t}", "}", ""));
+
+        Assert.Equal("second", Assert.Single(adapter.GetRememberedAccounts()).AccountName);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_folder, recursive: true); } catch (IOException) { }

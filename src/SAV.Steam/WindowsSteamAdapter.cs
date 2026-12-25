@@ -337,8 +337,10 @@ public sealed partial class WindowsSteamAdapter : ISteamAdapter
             return [];
         }
 
+        // A plain value named "users" holds no accounts and has to say so too,
+        // or the list is empty with no reason given.
         var users = parsed.Find("users");
-        if (users is null)
+        if (users is null || users.IsLeaf)
         {
             _accountListError = "Steam's loginusers.vdf has no \"users\" section.";
             return [];
@@ -439,7 +441,12 @@ public sealed partial class WindowsSteamAdapter : ISteamAdapter
         return map;
     }
 
-    [GeneratedRegex("\"([^\"]+)\"\\s*\\r?\\n\\s*\\{\\s*\\r?\\n\\s*\"SteamID\"\\s*\"(\\d+)\"",
+    // One run of white space between two fixed characters, never two in a row.
+    // The earlier pattern spelled out the line break as well ("\s*\r?\n\s*"),
+    // so when a match failed every split of a long blank run was tried: a
+    // damaged file full of empty lines held the window for minutes. ReadBlock
+    // has already checked that each brace stands on a line of its own.
+    [GeneratedRegex("\"([^\"]+)\"\\s*\\{\\s*\"SteamID\"\\s*\"(\\d+)\"",
         RegexOptions.CultureInvariant)]
     private static partial Regex AccountsEntryRegex();
 

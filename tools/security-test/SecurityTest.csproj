@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiled against the SHIPPED files: SavPayload is the unpacked portable
+       zip. It references them and copies none, so what runs is what ships. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>SavSecurityTest</AssemblyName>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <Target Name="NeedPayload" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SavPayload)\SAV.Core.dll')">
+    <Error Text="Set SavPayload to the unpacked portable zip." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="$(SavPayload)\SAV.*.dll;$(SavPayload)\Microsoft.Data.Sqlite.dll;$(SavPayload)\SQLitePCLRaw.*.dll;$(SavPayload)\System.Security.Cryptography.ProtectedData.dll" Private="false" />
+  </ItemGroup>
+</Project>

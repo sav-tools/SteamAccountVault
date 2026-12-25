@@ -57,7 +57,8 @@ every write-side hazard is absent rather than mitigated. Reads are bounded at
 the file cannot be swapped for a larger one after the check. The parser rejects
 malformed input and reports the offending line *number* only — never its
 content, which would otherwise travel into `errors.log` and a diagnostic report
-the user might send on. A failed read is surfaced in the UI as an explicit
+the user might send on. The account-name map in `config.vdf` is read under the
+same limit, and since 1.0.4 a damaged one cannot hold the window. A failed read is surfaced in the UI as an explicit
 "list may be incomplete" banner rather than as an empty list.
 
 **Not in the application:** the round-trip gate, diff guard, backup before
