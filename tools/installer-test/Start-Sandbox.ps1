@@ -22,6 +22,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Harness,
     [switch]$SmartAppControlOff,
     [switch]$SecondPartOnly,
+    [switch]$RollbackOnly,
     [int]$TimeoutMinutes = 25
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,7 @@ $Harness = (Resolve-Path -LiteralPath $Harness).Path
 if (-not (Test-Path -LiteralPath (Join-Path $Harness 'SavSecurityTest.exe'))) { throw "no test program in $Harness" }
 [IO.File]::WriteAllText((Join-Path $in 'sandbox-only.txt'), 'the test program runs only where this file is')
 if ($SmartAppControlOff) { [IO.File]::WriteAllText((Join-Path $in 'smart-app-control-off.txt'), 'approved for this sandbox') }
+if ($RollbackOnly) { [IO.File]::WriteAllText((Join-Path $in 'rollback-only.txt'), 'not a full run') }
 if ($SecondPartOnly) { [IO.File]::WriteAllText((Join-Path $in 'second-part-only.txt'), 'not a full run') }
 $wsb = Join-Path $W 'test.wsb'
 [IO.File]::WriteAllText($wsb, @"

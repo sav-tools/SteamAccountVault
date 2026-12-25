@@ -730,9 +730,13 @@ application, and nothing stops a future edit breaking it silently.
   last. If one cannot be made, the new version stays installed without it.
 - **Links are refused inside SAV's program folder, not above it.** Moving
   `Programs` or a whole profile to another drive with a link is an ordinary
-  setup, so SAV installs there. The check is made once, before anything changes:
-  it is a guard against accidents, not against a program running as you that
-  swaps a folder in the middle.
+  setup, so SAV installs there. The check is made before anything changes, and
+  again before a failed setup puts the old version back. It is a guard against
+  accidents, not against a program running as you that swaps a folder at the very
+  moment a file is written.
+- **If a link appears while a setup is failing, the old version is not put back.**
+  The setup touches no more files, names the link and does not start SAV. Remove the
+  link and run the setup again.
 - **Portable copies are updated by hand.** SAV downloads and verifies the zip
   and shows it; extracting it is up to you.
 - **One end-to-end machine.** The update flow was tested end to end on one

@@ -264,7 +264,8 @@ try {
     $steamBefore = Get-SteamState
 
     # -SecondPartOnly, while working on the later cases. Never a full result.
-    $part = Test-Path 'C:\in\second-part-only.txt'
+    $rollbackOnly = Test-Path 'C:\in\rollback-only.txt'
+    $part = $rollbackOnly -or (Test-Path 'C:\in\second-part-only.txt')
     if (-not $part) {
     # ---- 1. the released 1.0.3, used once, then a failed and a clean update
     Check ((Invoke-Setup $old @('/S')) -eq 0) '1  released 1.0.3 installs'
@@ -438,6 +439,7 @@ try {
 
     }
 
+    if (-not $rollbackOnly) {
     # ---- 13. upgrades by hand that fail or are cancelled: 1.0.3 stays whole
     Remove-AllData
     [void](Invoke-Setup $old @('/S')); Start-Process $exe; [void](Wait-Sav); Stop-Sav
@@ -531,13 +533,143 @@ try {
     Check ((Invoke-Setup $new @('/S')) -eq 0 -and (Test-Path -LiteralPath $exe)) '16 a linked folder above it is a normal setup: installs'
     Uninstall-Silently
     Check (-not (Test-Path -LiteralPath $inst)) '16 and uninstalls'
+    cmd /c rd "$parent"; Move-Item -LiteralPath 'C:\programs-moved' $parent
+    }
+
+    # ---- 17. the folder changes AFTER the setup failed, BEFORE it puts 1.0.3 back
+    # With pages that happens when the failed window is closed, so there is time.
+    # A link here leads to a folder of somebody else's, with SAV's file names in it.
+    $canary = 'C:\canary'; $culture = 'UIAutomationTypes.resources.dll'
+    function New-Canary {
+        if (Test-Path -LiteralPath $canary) { cmd /c rd /s /q $canary }; New-Item -ItemType Directory $canary | Out-Null
+        foreach ($n in @(Get-ChildItem -LiteralPath 'C:\cs-names' -File).Name + 'target.dll') { [IO.File]::WriteAllText("$canary\$n", "somebody else's $n") }
+        return (Get-Digest $canary)
+    }
+    function Install-Old { Uninstall-Silently; $c = Invoke-Setup $old @('/S'); if ($c -ne 0) { throw "1.0.3 did not install ($c)" } }
+    # Leaves the failed setup's window open; "Cancel" on it starts the rollback.
+    # It fails in the second language folder: the setup's own current folder cannot
+    # be moved, and "cs", the first one, is complete by then.
+    function Stop-InTheMiddle([string]$option) {
+        $h = [IO.File]::Open("$inst\de\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+        if ($option) { Start-Process -FilePath $new -ArgumentList $option } else { Start-Process -FilePath $new }
+        Push-Button 'I Agree'; Push-Button 'Next >'; Push-Button 'Install'
+        [void](Push-BoxButton 'Cancel'); Start-Sleep -Seconds 1; $h.Dispose()
+    }
+    function Close-Failed([string]$shot) {
+        Push-Button 'Cancel'; $t = ''
+        try { if ($shot) { [void](Wait-Control 'OK' 'Button' 30); Save-Screen $shot }; $t = Push-BoxButton 'OK' 30 } catch { Write-Log "      no closing message: $($_.Exception.Message)" }
+        Wait-NoWindow; return $t
+    }
+    function Test-SavStarts { for ($i = 0; $i -lt 12; $i++) { if (Get-Process SteamAccountVault -ErrorAction SilentlyContinue) { Start-Sleep 2; Stop-Sav; return $true }; Start-Sleep -Milliseconds 500 }; return $false }
+    function Test-Repaired { return ((Invoke-Setup $new @('/S')) -eq 0 -and (Get-ItemProperty $un).DisplayVersion -eq '1.0.4' -and (Get-FileHash "$inst\cs\$culture").Hash -eq $script:newHash -and (Get-FileHash "$inst\SAV.Core.dll").Hash -eq $script:newCore) }
+    if (Test-Path -LiteralPath $inst) { Uninstall-Silently }
+    if ((Invoke-Setup $new @('/S')) -ne 0) { throw '1.0.4 did not install' }
+    $script:newHash = (Get-FileHash "$inst\cs\$culture").Hash; $script:newCore = (Get-FileHash "$inst\SAV.Core.dll").Hash
+    Copy-Item -LiteralPath "$inst\cs" 'C:\cs-names' -Recurse
+
+    # a. a language folder becomes a link; upgrade by hand
+    Install-Old; Stop-InTheMiddle ''
+    $c = New-Canary; Move-Item -LiteralPath "$inst\cs" 'C:\cs-away'; cmd /c mklink /J "$inst\cs" $canary | Out-Null
+    $mid = Get-Digest $inst; $t = Close-Failed 'rollback-refused-link'; $after = Get-Digest $inst; $started = Test-SavStarts
+    Check ((Get-Digest $canary) -eq $c) '17a a folder became a link: the files behind it are untouched'
+    Check ($after -eq $mid) '17a and no program file is changed any more'
+    Check ($t -clike '*was not upgraded*NOT completely back in place*link*\cs*' -and $t -notlike '*is back in place*') '17a the message says so and names the link'
+    Check ((Get-ItemProperty $un).DisplayVersion -eq '1.0.3' -and -not $started) '17a 1.0.3 is still the registered version, and nothing is started'
+    cmd /c rd "$inst\cs"; Move-Item -LiteralPath 'C:\cs-away' "$inst\cs"
+    Check (Test-Repaired) '17a without the link, running the setup again repairs it'
+
+    # b. one program file becomes a link; update started by SAV
+    Install-Old; Stop-InTheMiddle '/UPDATE'
+    $c = New-Canary; Move-Item -LiteralPath "$inst\SAV.Core.dll" 'C:\file-away'; cmd /c mklink "$inst\SAV.Core.dll" "$canary\target.dll" | Out-Null
+    $t = Close-Failed ''; $started = Test-SavStarts
+    Check ((Get-Digest $canary) -eq $c) '17b a file became a link: the file behind it is untouched'
+    Check ((Get-ItemProperty $reg).UpdateResult -eq 'restore-failed') '17b the update is recorded as "restore-failed"'
+    Check ($t -clike '*NOT completely back in place*link*\SAV.Core.dll*' -and -not $started) '17b the message names it, and SAV is not started'
+    cmd /c del "$inst\SAV.Core.dll"; Move-Item -LiteralPath 'C:\file-away' "$inst\SAV.Core.dll"
+    Check (Test-Repaired) '17b without the link, running the setup again repairs it'
+
+    # c. a silent update; the link appears between two tries of the rollback
+    # One replaced file is held open, so the first try cannot finish.
+    Install-Old; $c = New-Canary
+    $steam103 = (Get-FileHash "$inst\SAV.Steam.dll").Hash; $h2 = $null; $second = $false
+    $h = [IO.File]::Open("$inst\zh-Hant\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+    $p = Start-Process -FilePath $new -ArgumentList '/S', '/UPDATE' -PassThru; [void]$p.Handle
+    while (-not $p.HasExited -and -not $h2) {
+        try { $x = [IO.File]::Open("$inst\SAV.Core.dll", 'Open', 'Read', 'Read'); if ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($x)).Replace('-', '') -eq $script:newCore) { $h2 = $x } else { $x.Dispose() } } catch { }
+        Start-Sleep -Milliseconds 5
+    }
+    # Uninstall.exe is not reached, so SAV.Steam.dll back at 1.0.3 means: rolling back.
+    $wasNew = $false
+    while (-not $p.HasExited -and -not $second) {
+        try { $now = (Get-FileHash "$inst\SAV.Steam.dll" -ErrorAction Stop).Hash; if ($now -ne $steam103) { $wasNew = $true } elseif ($wasNew) { $second = $true } } catch { }
+        Start-Sleep -Milliseconds 5
+    }
+    Start-Sleep -Milliseconds 400   # the rest of the first try; one second lies between tries
+    Move-Item -LiteralPath "$inst\cs" 'C:\cs-away'; cmd /c mklink /J "$inst\cs" $canary | Out-Null
+    $swapped = -not $p.HasExited
+    $t = ''; try { $t = Push-BoxButton 'OK' 30 } catch { Write-Log '      no closing message' }
+    [void]$p.WaitForExit(60000); if ($h2) { $h2.Dispose() }; $h.Dispose(); $started = Test-SavStarts
+    Check ($null -ne $h2 -and $second -and $swapped) '17c the link appeared while the rollback was trying again'
+    Check ((Get-Digest $canary) -eq $c) '17c the files behind it are untouched'
+    Check ($p.ExitCode -eq 5 -and (Get-ItemProperty $reg).UpdateResult -eq 'restore-failed') "17c exit $($p.ExitCode) (5 expected), recorded as ""restore-failed"""
+    Check ($t -clike '*NOT completely back in place*link*\cs*' -and -not $started) '17c the silent update tells the user, and SAV is not started'
+    cmd /c rd "$inst\cs"; Move-Item -LiteralPath 'C:\cs-away' "$inst\cs"
+    Check (Test-Repaired) '17c without the link, running the setup again repairs it'
+
+    # d. a folder that Windows will not describe any more
+    Install-Old; Stop-InTheMiddle ''
+    cmd /c icacls "$inst\cs" /deny "*S-1-1-0:(RA)" | Out-Null; cmd /c icacls "$inst" /deny "*S-1-1-0:(RD)" | Out-Null
+    $t = Close-Failed ''
+    cmd /c icacls "$inst" /remove:d "*S-1-1-0" | Out-Null; cmd /c icacls "$inst\cs" /remove:d "*S-1-1-0" | Out-Null
+    Check ($t -clike '*NOT completely back in place*does not let*\cs*' -and (Get-FileHash "$inst\SAV.Core.dll").Hash -eq $script:newCore) '17d a folder that cannot be examined: no file is touched, and the message says why'
+    Check (Test-Repaired) '17d with access allowed, running the setup again repairs it'
+
+    # e. a FIRST install fails; rolling back means deleting, here through a link
+    Uninstall-Silently; New-Item -ItemType Directory -Force $inst | Out-Null
+    cmd /c icacls "$inst" /deny "*S-1-1-0:(AD)" | Out-Null
+    Start-Process -FilePath $new; Push-Button 'I Agree'; Push-Button 'Next >'; Push-Button 'Install'
+    [void](Push-BoxButton 'Cancel'); Start-Sleep -Seconds 1
+    cmd /c icacls "$inst" /remove:d "*S-1-1-0" | Out-Null
+    $c = New-Canary; cmd /c mklink /J "$inst\cs" $canary | Out-Null
+    $t = Close-Failed ''
+    Check ((Get-Digest $canary) -eq $c) '17e first install: nothing is deleted behind the link'
+    Check ($t -like '*was not installed*still there*link*\cs*' -and -not (Test-Path $un)) '17e the message says so, and nothing is registered'
+    cmd /c rd "$inst\cs"
+    Check (Test-Repaired) '17e without the link, running the setup again works'
+
+    # f. a replaced file with 1.0.3's size and date but other bytes, held open so
+    #    that it cannot be put back. Size and date must not pass for the content.
+    # g. 1.0.3's own bytes, held so that nobody can read them: unknown, not "back".
+    # h. the right bytes under another date, held but readable: that is 1.0.3's file.
+    foreach ($case in 'f', 'g', 'h') {
+        Install-Old; $v = "$inst\cs\$culture"
+        $bytes = [IO.File]::ReadAllBytes($v); $time = [IO.File]::GetLastWriteTimeUtc($v); $hash = (Get-FileHash $v).Hash
+        Stop-InTheMiddle '/UPDATE'
+        $replaced = (Get-FileHash $v).Hash -ne $hash
+        if ($case -eq 'f') { $bytes[$bytes.Length - 1] = $bytes[$bytes.Length - 1] -bxor 1 }
+        [IO.File]::WriteAllBytes($v, $bytes)
+        [IO.File]::SetLastWriteTimeUtc($v, $(if ($case -eq 'h') { $time.AddHours(1) } else { $time }))
+        $same = (Get-Item $v).Length -eq $bytes.Length -and ([IO.File]::GetLastWriteTimeUtc($v) -eq $time) -eq ($case -ne 'h') -and ((Get-FileHash $v).Hash -eq $hash) -eq ($case -ne 'f')
+        Check ($replaced -and $same) "17$case (the file had been replaced and is now as this case needs it)"
+        $h = [IO.File]::Open($v, 'Open', 'Read', $(if ($case -eq 'g') { 'None' } else { 'Read' }))
+        $t = Close-Failed ''; $h.Dispose()
+        $said = (Get-ItemProperty $reg).UpdateResult
+        [void](Wait-Sav); Stop-Sav
+        if ($case -eq 'h') { Check ($t -like '*is back in place*' -and $said -eq 'restored') "17h the same content counts as put back, whatever its date (""$said"")" }
+        else {
+            $what = $(if ($case -eq 'f') { 'other content with the same size and date' } else { 'content that cannot be read' })
+            Check ($t -like '*1 item(s)*could not be put back*' -and $said -eq 'restore-failed') "17$case $($what): one item is reported as not put back (""$said"")"
+            Check (Test-Repaired) "17$case running the setup again repairs it"
+        }
+    }
+    Uninstall-Silently; Remove-AllData
 
     Check ((Get-SteamState) -eq $steamBefore) '12 the decoy Steam folder and Steam settings are unchanged'
 }
 catch { $script:failed++; Write-Log "ABORTED  $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Screen 'aborted' }
 finally {
     Write-Log "$($script:passed) passed, $($script:failed) failed"
-    [IO.File]::WriteAllText('C:\out\done.txt', $(if ($script:failed) { 'FAILED' } elseif ($part) { 'SECOND PART PASSES, NOT A FULL RUN' } else { 'ALL PASS' }))
+    [IO.File]::WriteAllText('C:\out\done.txt', $(if ($script:failed) { 'FAILED' } elseif ($part) { 'THIS PART PASSES, NOT A FULL RUN' } else { 'ALL PASS' }))
     Start-Sleep -Seconds 2
     shutdown.exe /s /t 0
 }

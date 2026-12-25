@@ -364,8 +364,12 @@ Var RadioDelete
   Call RestoreOne
 !macroend
 !macro RestoreDir REL
-  IfFileExists "$PLUGINSDIR\rollback\${REL}\*.*" +2 0
+  StrCpy $R1 "$INSTDIR\${REL}"
+  Call LookAt
+  ${If} $R2 == "dir"
+  ${AndIfNot} ${FileExists} "$PLUGINSDIR\rollback\${REL}\*.*"
     RMDir "$INSTDIR\${REL}"
+  ${EndIf}
 !macroend
 !macro DropFile REL
   Delete "$INSTDIR\${REL}"
@@ -391,11 +395,75 @@ Function SaveOne
   save_done:
 FunctionEnd
 
-Function RestoreOne
+; $R2 = "bad" when $INSTDIR\$R3, or a folder on the way to it from $INSTDIR on, is a
+; link or cannot be examined; otherwise what LookAt says about it. Changes $R1 to
+; the full path.
+Function LookAgain
+  StrLen $R7 $INSTDIR
+  StrCpy $R5 "$INSTDIR\$R3"
+  again_up:
+    ${GetParent} $R5 $R5
+    StrLen $R8 $R5
+    IntCmp $R8 $R7 0 again_file 0
+    StrCpy $R1 $R5
+    Call LookAt
+    StrCmp $R2 "link" again_bad
+    StrCmp $R2 "unknown" again_bad
+    Goto again_up
+  again_file:
   StrCpy $R1 "$INSTDIR\$R3"
+  Call LookAt
+  StrCmp $R2 "link" again_bad
+  StrCmp $R2 "unknown" 0 again_done
+  again_bad:
+    StrCpy $R2 "bad"
+  again_done:
+FunctionEnd
+
+; $R2 = 1 when the copy of $R3 and the file at $R1 hold the same bytes; 0 when they
+; do not, or when that cannot be found out. Not opened through a link, and not
+; while something may still be writing to it.
+Function SameBytes
+  StrCpy $R2 0
+  System::Call 'kernel32::CreateFileW(w "$PLUGINSDIR\rollback\$R3", i 0x80000000, i 5, p 0, i 3, i 0x200000, p 0) p .r3'
+  System::Call 'kernel32::CreateFileW(w R1, i 0x80000000, i 5, p 0, i 3, i 0x200000, p 0) p .r4'
+  System::Alloc 1048576
+  Pop $7
+  System::Alloc 1048576
+  Pop $8
+  ${If} $3 <> -1
+  ${AndIf} $4 <> -1
+  ${AndIf} $7 <> 0
+  ${AndIf} $8 <> 0
+    same_next:
+      System::Call 'kernel32::ReadFile(p r3, p r7, i 1048576, *i .r5, p 0) i .r0'
+      StrCmp $0 0 same_done
+      System::Call 'kernel32::ReadFile(p r4, p r8, i 1048576, *i .r6, p 0) i .r0'
+      StrCmp $0 0 same_done
+      StrCmp $5 $6 0 same_done
+      ${If} $5 = 0
+        StrCpy $R2 1     ; both at the end, and nothing differed
+        Goto same_done
+      ${EndIf}
+      System::Call 'ntdll::RtlCompareMemory(p r7, p r8, i r5) i .r0'
+      StrCmp $0 $5 same_next same_done
+  ${EndIf}
+  same_done:
+  System::Free $7
+  System::Free $8
+  ${If} $3 <> -1
+    System::Call 'kernel32::CloseHandle(p r3)'
+  ${EndIf}
+  ${If} $4 <> -1
+    System::Call 'kernel32::CloseHandle(p r4)'
+  ${EndIf}
+FunctionEnd
+
+Function RestoreOne
+  Call LookAgain
+  StrCmp $R2 "bad" restore_bad
   ${IfNot} ${FileExists} "$PLUGINSDIR\rollback\$R3"
     ; Not there before this setup, so it is this setup's.
-    Call LookAt
     StrCmp $R2 "none" restore_done
     StrCmp $R2 "dir" restore_done
     ClearErrors
@@ -407,14 +475,9 @@ Function RestoreOne
     Goto restore_done
   ${EndIf}
   ; Usually the very file whose lock made the setup fail, and so never written.
-  ; Same length and same write time as the copy: it is the previous file.
-  System::Call 'kernel32::GetFileAttributesExW(w "$PLUGINSDIR\rollback\$R3", i 0, @ r2) i .r0'
-  System::Call '*$2(i, l, l, l .r3, i .r4, i .r5)'
-  System::Call 'kernel32::GetFileAttributesExW(w R1, i 0, @ r2) i .r1'
-  System::Call '*$2(i, l, l, l .r6, i .r7, i .r8)'
-  StrCmp $0 0 restore_bad
-  StrCmp $1 0 restore_bad
-  StrCmp "$3|$4|$5" "$6|$7|$8" restore_done
+  ; Only its content can show that, not its size and date.
+  Call SameBytes
+  StrCmp $R2 1 restore_done
   restore_bad:
   IntOp $RestoreLeft $RestoreLeft + 1
   restore_done:
@@ -494,12 +557,20 @@ Function PutBackPrevious
   ; often it lets go a moment later. So try a few times before giving up.
   putback_try:
     StrCpy $RestoreLeft 0
-    !define EACHFILE RestoreFile
-    !include "program-files.nsh"
-    !include "obsolete-files.nsh"
-    !insertmacro ${EACHFILE} "${OWNERMARK}"
-    !insertmacro ${EACHFILE} "Uninstall.exe"
-    !undef EACHFILE
+    ; The look before the setup began is old by now: with pages on screen this
+    ; runs only when the user closes the window. So look again, before every try,
+    ; and touch no file at all if any path is not safe.
+    Call CheckProgramPaths
+    ${If} $BadPath == ""
+      !define EACHFILE RestoreFile
+      !include "program-files.nsh"
+      !include "obsolete-files.nsh"
+      !insertmacro ${EACHFILE} "${OWNERMARK}"
+      !insertmacro ${EACHFILE} "Uninstall.exe"
+      !undef EACHFILE
+    ${Else}
+      StrCpy $RestoreLeft 1
+    ${EndIf}
     !insertmacro EachRegValue RegRestore
     StrCmp $RestoreLeft 0 putback_dirs
     IntOp $R4 $R4 + 1
@@ -507,13 +578,20 @@ Function PutBackPrevious
     Sleep 1000
     Goto putback_try
   putback_dirs:
-  !define EACHDIR RestoreDir
-  !include "program-dirs.nsh"
-  !undef EACHDIR
+  ; Once more: the answer also decides what .onInstFailed says and starts.
+  Call CheckProgramPaths
+  ${If} $BadPath == ""
+    !define EACHDIR RestoreDir
+    !include "program-dirs.nsh"
+    !undef EACHDIR
+  ${ElseIf} $RestoreLeft = 0
+    StrCpy $RestoreLeft 1
+  ${EndIf}
   ${If} $HadInstall = 0
     DeleteRegKey /ifempty HKCU "${REGKEY}"
     DeleteRegKey /ifempty HKCU "${UPDATEKEY}"
     ${If} $FolderWasThere = 0
+    ${AndIf} $BadPath == ""
       RMDir "$INSTDIR"
     ${EndIf}
   ${EndIf}
@@ -587,7 +665,14 @@ Function .onInstFailed
         WriteRegStr HKCU "${UPDATEKEY}" "UpdateResult" "restore-failed"
       ${EndIf}
     ${EndIf}
-    ${If} $HadInstall = 1
+    ${If} $BadPath != ""
+      ${If} $HadInstall = 1
+        StrCpy $R6 "${APPNAME} was not upgraded, and the version you had before is NOT completely back in place. It may not start."
+      ${Else}
+        StrCpy $R6 "${APPNAME} was not installed, and some of its files are still there."
+      ${EndIf}
+      StrCpy $R6 "$R6$\n$\n$BadWhy:$\n$BadPath$\n$\nRemove the link, or allow access, and run this setup again. Your SAV data was not changed."
+    ${ElseIf} $HadInstall = 1
       ${If} $RestoreLeft = 0
         StrCpy $R6 "${APPNAME} was not upgraded. The version you had before is back in place.$\n$\nYour SAV data was not changed."
       ${Else}
@@ -598,11 +683,27 @@ Function .onInstFailed
     ${Else}
       StrCpy $R6 "${APPNAME} was not installed, and $RestoreLeft file(s) could not be removed again from:$\n$INSTDIR"
     ${EndIf}
-    IfSilent +2
+    StrCpy $0 1
+    ${If} ${Silent}
+      StrCpy $0 0
+      ; An update is silent, but its user is waiting for SAV, which is not started
+      ; below in this case. This is the only box a silent run ever shows.
+      ${If} $UpdateMode = 1
+      ${AndIf} $BadPath != ""
+        StrCpy $0 1
+      ${EndIf}
+    ${EndIf}
+    ${If} $0 = 1
       MessageBox MB_OK|MB_ICONEXCLAMATION "$R6"
+    ${EndIf}
   ${EndIf}
   ${If} $UpdateMode = 1
-    !insertmacro RelaunchSav
+    ; Never start what may no longer be SAV's own files. When the setup refused
+    ; before writing, nothing changed since SAV ran from there, so that is started.
+    ${If} $FilesTouched = 0
+    ${OrIf} $BadPath == ""
+      !insertmacro RelaunchSav
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 

@@ -180,7 +180,7 @@ try {
     # The installer packs the top folder first (capitals before lower case), then
     # the language folders; zh-Hant is the last of them. The lock also stops the
     # copy back of that one file, but it was never written, and the installer
-    # can tell: same length and write time as the copy it took.
+    # can tell: the same bytes as the copy it took.
     $handle = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read')
     $before = Get-TreeDigest $testInstall
     $seen = $false

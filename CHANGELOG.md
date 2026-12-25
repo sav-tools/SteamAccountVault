@@ -51,7 +51,13 @@ never published.
   A first install that fails removes what it wrote.
 - **Setup and uninstall do not follow links in the program folder.** If the
   folder, or anything of SAV's in it, is a link or cannot be examined, they stop
-  before changing anything.
+  before changing anything. A failed setup looks again before it puts the old
+  version back, and before every further try. If it finds a link then, it touches
+  no more files, says that the old version is not completely back, and does not
+  start SAV.
+- **"Put back" is decided by a file's content.** When a file is held open and
+  cannot be copied back, the setup compares it with its copy byte by byte. If they
+  differ, or the file cannot be read, it counts as not put back.
 - **A failed update puts back every old file.** When an update failed while
   writing one of the language folders, the other files in that folder stayed on
   the new version. SAV recorded that the restore had failed, but the folder was

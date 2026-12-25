@@ -1,13 +1,16 @@
 # Test report -- SAV 1.0.4
 
-2026-12-25. One Windows 11 computer, and a clean Windows Sandbox on it for the
+2026-12-25 and 26. One Windows 11 computer, and a clean Windows Sandbox on it for the
 installer, the two-user test and hostile input. Simulated and real-Steam results are kept
 apart; the real ones are three switches and two restarts, below the simulated
 table.
 
 This file is inside the packages it describes, so its numbers were written before
-the final packaging. Every simulated check in the table was then run again on the
-final files with the same result; the logs are kept outside the packages.
+the final packaging. The tests of the installer and the updates, and the unit,
+desktop and PowerShell tests, were then run again on the final files with the same
+result. The recovery grid, the database crash tests, hostile input, the 20 kills, the
+two-user test and the real window were run on `1dd9b8f`; the program's source code has
+not changed since. The logs are kept outside the packages.
 
 ## What changed, and so what was tested
 
@@ -56,6 +59,18 @@ found these, fixed here:
    simulated Steam: closed, online, offline, in a game, and with no second
    account.
 
+The same reviewer then looked at the second candidate (`1dd9b8f`), accepted these
+fixes and found two gaps in how a failed setup puts the old version back. Both are
+fixed here, in the installer only:
+
+1. **It did not look for links again.** With pages, the old version is put back when
+   the failed window is closed, which can be much later. A link made in between was
+   followed. The setup now looks again before every try and before each file, and
+   touches nothing more if it finds one. It says so and does not start SAV.
+2. **It could call a file "put back" by its size and date alone**, when the file was
+   held open and could not be copied. It now compares the bytes. A file it cannot
+   read counts as not put back.
+
 Two display faults are fixed as well. Both were in 1.0.3:
 
 1. When a record in SAV's own database was damaged, the warning over the
@@ -83,7 +98,7 @@ with the old layout. The screens were also looked at in both languages.
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
 | Installer over the released 1.0.3 files, separate test identity | 82 of 82 pass |
 | In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
-| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 97 of 97 pass, with Smart App Control turned off there |
+| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 124 of 124 pass, with Smart App Control turned off there |
 | Hostile input against the shipped files, in Windows Sandbox | 84 of 84 pass |
 | SAV's database code killed 20 times while removing old text (`tools/security-test`) | 20 of 20 recovered, 451 of 451 checks pass |
 | Two real Windows users in Windows Sandbox | 56 of 56 pass |
@@ -128,6 +143,18 @@ With the whole program folder a link, or not open to listing, setup stopped;
 uninstall was not tried there. Files behind the links were the same before and
 after. A link of the user's own in the program folder, under a name SAV does not
 use, was left alone.
+
+Last, the folder is changed after a setup has failed and before it puts 1.0.3 back.
+A language folder or a program file becomes a link, by hand, in an update, and in a
+silent update between two tries. The files behind the link were untouched, the
+message named it, and SAV was not started. The same was done with a folder that can
+no longer be examined, and with a first install that has to remove its files again
+through a link: nothing was touched there either. A replaced file with the old size
+and date but other content, and one that could not be read, were both reported as not
+put back. Each time the setup worked again once the cause was gone. The old content
+under another date counted as put back. The setup of `1dd9b8f` fails the cases that
+matter here: it writes through the links, says the old version is back, and accepts
+the file with other content.
 
 A clean Windows Sandbox has Smart App Control on. It was turned off inside the
 Sandbox, which is erased when it closes, because nothing without an
