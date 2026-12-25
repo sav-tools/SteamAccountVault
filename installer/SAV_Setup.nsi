@@ -301,8 +301,9 @@ FunctionEnd
 ;     into an installed one).
 ;   * Puts the previous program files back if the install fails, like every
 ;     upgrade (below), and records which of the two happened for SAV to read.
-;   * Starts SAV again afterwards, success or not, so the next SAV can judge
-;     the result by the version that actually runs.
+;   * Starts SAV again afterwards, so that it can judge the result by the version
+;     that actually runs. Not when the previous version could not be put back
+;     completely: then it says how to repair it, and starts nothing.
 ; The user's data folder is never part of any of this.
 ; ---------------------------------------------------------------------------
 Var UpdateMode
@@ -676,8 +677,8 @@ FunctionEnd
 ; Runs after ANY abort in the install section; with pages on screen, when the
 ; user closes the window that says the setup did not finish. Only if files were
 ; being written is there anything to put back; an abort before that (folder
-; refused, no rollback copy) keeps its own exit code. In update mode SAV is
-; started again either way.
+; refused, no rollback copy) keeps its own exit code. In update mode SAV is then
+; started again, unless the version that was there is not completely back.
 Function .onInstFailed
   ${If} $FilesTouched = 1
     Call PutBackPrevious
@@ -695,37 +696,34 @@ Function .onInstFailed
       ${Else}
         StrCpy $R6 "${APPNAME} was not installed, and some of its files are still there."
       ${EndIf}
-      StrCpy $R6 "$R6$\n$\n$BadWhy:$\n$BadPath$\n$\nRemove the link, or allow access, and run this setup again. Your SAV data was not changed."
+      StrCpy $R6 "$R6$\n$\n$BadWhy:$\n$BadPath$\n$\nRemove the link, or allow access. Then run this setup file again, before you start SAV:$\n$EXEPATH$\n$\nYour SAV data was not changed."
     ${ElseIf} $HadInstall = 1
       ${If} $RestoreLeft = 0
         StrCpy $R6 "${APPNAME} was not upgraded. The version you had before is back in place.$\n$\nYour SAV data was not changed."
       ${Else}
-        StrCpy $R6 "${APPNAME} was not upgraded, and $RestoreLeft item(s) of the version you had before could not be put back. It may not start.$\n$\nRun this setup again to repair it. Your SAV data was not changed."
+        ; After an update from inside SAV the user has never seen where this file is.
+        StrCpy $R6 "${APPNAME} was not upgraded, and $RestoreLeft item(s) of the version you had before could not be put back. It is not complete now, so it was not started.$\n$\nTo repair it, close other programs and run this setup file again, before you start SAV:$\n$EXEPATH$\n$\nYour SAV data was not changed."
       ${EndIf}
     ${ElseIf} $RestoreLeft = 0
       StrCpy $R6 "${APPNAME} was not installed. Nothing was left behind."
     ${Else}
       StrCpy $R6 "${APPNAME} was not installed, and $RestoreLeft file(s) could not be removed again from:$\n$INSTDIR"
     ${EndIf}
-    StrCpy $0 1
-    ${If} ${Silent}
-      StrCpy $0 0
-      ; An update is silent, but its user is waiting for SAV, which is not started
-      ; below in this case. This is the only box a silent run ever shows.
-      ${If} $UpdateMode = 1
-      ${AndIf} $BadPath != ""
-        StrCpy $0 1
-      ${EndIf}
-    ${EndIf}
-    ${If} $0 = 1
+    ${IfNot} ${Silent}
       MessageBox MB_OK|MB_ICONEXCLAMATION "$R6"
+    ${ElseIf} $UpdateMode = 1
+    ${AndIf} $RestoreLeft <> 0
+      ; An update is silent, but its user is waiting for SAV, which is not started
+      ; below in this case. This is the only box a silent run ever shows, and there
+      ; is no other window, so it comes to the front.
+      MessageBox MB_OK|MB_ICONEXCLAMATION|MB_SETFOREGROUND|MB_TOPMOST "$R6"
     ${EndIf}
   ${EndIf}
   ${If} $UpdateMode = 1
-    ; Never start what may no longer be SAV's own files. When the setup refused
-    ; before writing, nothing changed since SAV ran from there, so that is started.
+    ; Start only what is known to be complete: nothing was written, or everything is
+    ; back. An unsafe path counts as not back ($RestoreLeft is then never 0).
     ${If} $FilesTouched = 0
-    ${OrIf} $BadPath == ""
+    ${OrIf} $RestoreLeft = 0
       !insertmacro RelaunchSav
     ${EndIf}
   ${EndIf}

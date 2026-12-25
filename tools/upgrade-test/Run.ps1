@@ -8,6 +8,7 @@
 # %LOCALAPPDATA%), after Build.ps1 -Work <folder>.
 param([Parameter(Mandatory = $true)][string]$Work)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'SetupBox.ps1')
 $W = [IO.Path]::GetFullPath($Work)
 $setupOld = Join-Path $W 'Setup-old.exe'
 $setupNew = Join-Path $W 'Setup-new.exe'
@@ -23,6 +24,10 @@ $testReg = "HKCU:\Software\$short"
 $testMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'SAV Update Test'
 
 $testLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'SAV Update Test.lnk'
+
+# Written by the stand-in program when a setup starts it.
+$trace = Join-Path $env:TEMP 'sav-upgrade-test-started.txt'
+function Test-Started { $was = Test-Path -LiteralPath $trace; Remove-Item -LiteralPath $trace -ErrorAction SilentlyContinue; return $was }
 
 $script:failed = $false
 function Check([bool]$ok, [string]$what) {
@@ -165,12 +170,13 @@ try {
     Check ($r.ExitCode -eq 0 -and (Test-InstallMatches "$pOld-u")) 'E  1.0.3 files installed (stand-in program)'
     $blocker = Join-Path $testInstall $newOnly[0]
     New-Item -ItemType Directory -Path $blocker | Out-Null
-    [IO.File]::WriteAllText((Join-Path $blocker 'keep.txt'), 'x')
+    [IO.File]::WriteAllText((Join-Path $blocker 'keep.txt'), 'x'); [void](Test-Started)
     $before = Get-TreeDigest $testInstall
     $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru
     Start-Sleep -Seconds 2
     Check ($r.ExitCode -eq 5) "E  the failed update says so (exit $($r.ExitCode), 5 expected)"
     Check ((Get-TreeDigest $testInstall) -eq $before) 'E  program folder byte-identical to before the attempt'
+    Check (Test-Started) 'E  everything is back, so the program is started again'
     Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restored') 'E  the installer recorded "restored"'
     Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'E  uninstall entry still says 1.0.3'
     Remove-Item -LiteralPath $blocker -Recurse -Force
@@ -189,6 +195,7 @@ try {
     $handle.Dispose(); $handle = $null
     Start-Sleep -Seconds 2
     Check $seen 'G  the renamed file was written before the failure'
+    Check (Test-Started) 'G  everything is back, so the program is started again'
     Check ($p.ExitCode -eq 5) "G  the failed update says so (exit $($p.ExitCode), 5 expected)"
     Check ((Get-TreeDigest $testInstall) -eq $before) 'G  program folder byte-identical to before the attempt'
     Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restored') 'G  the installer recorded "restored"'
@@ -217,18 +224,16 @@ try {
     # from the folder and the copy back fails.
     $handle = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read'); $h2 = $null
     $victim = Join-Path $testInstall 'SAV.Core.dll'; $was = (Get-FileHash -LiteralPath $victim).Hash
-    $p = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -PassThru
-    while (-not $p.HasExited -and -not $h2) {
-        try {
-            $t = [IO.File]::Open($victim, 'Open', 'Read', 'Read')
-            $now = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($t)).Replace('-', '')
-            if ($now -ne $was -and $t.Length -eq (Get-Item (Join-Path "$pNew-u" 'SAV.Core.dll')).Length) { $h2 = $t } else { $t.Dispose() }
-        } catch { }
-        Start-Sleep -Milliseconds 5
-    }
-    $p.WaitForExit(); $handle.Dispose(); $handle = $null; if ($h2) { $h2.Dispose() }
+    $p = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -PassThru; [void]$p.Handle
+    $h2 = Wait-Replaced { $p.HasExited } $victim $was
+    $said = Close-SetupBox $p
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); $p.WaitForExit() }
+    $handle.Dispose(); $handle = $null; if ($h2) { $h2.Dispose() }
+    Start-Sleep -Seconds 2
     Check ($null -ne $h2) 'J  a replaced program file was held open'
     Check ($p.ExitCode -eq 5 -and (Get-ItemProperty $testReg).UpdateResult -eq 'restore-failed') 'J  the installer recorded "restore-failed"'
+    Check ($said -like "*could not be put back*so it was not started*To repair it*$setupNewU*") 'J  the silent update says so, and names the setup file that repairs it'
+    Check (-not (Test-Started)) 'J  the program is not started'
     $r = Start-Process -FilePath $setupOldU -ArgumentList '/S' -Wait -PassThru
     Check ($r.ExitCode -eq 0 -and (Get-Item $victim).Length -gt 0 -and (Get-FileHash -LiteralPath $victim).Hash -eq $was) 'J  running the old setup again repairs it'
     Remove-Item -LiteralPath (Join-Path $testInstall $newOnly[0]) -ErrorAction SilentlyContinue
@@ -262,6 +267,7 @@ try {
 }
 finally {
     if ($handle) { $handle.Dispose() }
+    Remove-Item -LiteralPath $trace -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath (Join-Path $testInstall 'Uninstall.exe')) {
         Start-Process -FilePath (Join-Path $testInstall 'Uninstall.exe') -ArgumentList '/S' -Wait | Out-Null
         Start-Sleep -Seconds 5

@@ -88,10 +88,10 @@ foreach ($l in 'program-files.nsh', 'program-dirs.nsh') {
 Start-Setup $OldVersion $pOld $sOld 'Setup-old.exe'
 Start-Setup $NewVersion $pNew $sNew 'Setup-new.exe'
 
-# The stand-in program: a silent NSIS file that starts and ends.
+# The stand-in program: a silent NSIS file that starts, leaves a trace of that, and ends.
 foreach ($k in 'old', 'new') {
     $nsi = Join-Path $W "standin-$k.nsi"; $exe = Join-Path $W "standin-$k.exe"
-    [IO.File]::WriteAllText($nsi, "Name `"stand-in $k`"`r`nOutFile `"$exe`"`r`nSilentInstall silent`r`nRequestExecutionLevel user`r`nSection`r`nSectionEnd`r`n")
+    [IO.File]::WriteAllText($nsi, "Name `"stand-in $k`"`r`nOutFile `"$exe`"`r`nSilentInstall silent`r`nRequestExecutionLevel user`r`nSection`r`nFileOpen `$0 `"`$TEMP\sav-upgrade-test-started.txt`" w`r`nFileClose `$0`r`nSectionEnd`r`n")
     & $makensis $nsi | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'stand-in build failed' }
     $p = Join-Path $W "p-$k-u"

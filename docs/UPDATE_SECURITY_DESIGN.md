@@ -267,10 +267,13 @@ Anything else is treated as portable (see below).
       anything could not be put back, and exits with code 5. A failure before any file was written
       keeps its own exit code and restores nothing, because nothing changed.
    6. On success it records `installed:<version>`.
-   7. Either way it starts SAV again from the program folder (never from the
-      staging folder, so that folder is not on SAV's DLL search path). The one
-      exception: step 5 found a link or a path it cannot examine. Then it shows
-      a message, even though the update is silent, and starts nothing.
+   7. It starts SAV again from the program folder (never from the staging
+      folder, so that folder is not on SAV's DLL search path) after a success,
+      after `restored`, and after a refusal that changed nothing. After
+      `restore-failed`, whatever the reason, it starts nothing. It then shows a
+      message, even though the update is silent: what happened, and the full path
+      of the setup file to run again to repair SAV. The user has not seen that
+      path before, and SAV would delete the file at its next start.
    8. The data folder (`%LOCALAPPDATA%\SteamAccountVault`) is never part of
       any of this.
 
@@ -334,7 +337,7 @@ Most of these rules sit outside the update code itself:
 | Installer will not start | Lease released, note cleared, switching resumed; state "installer could not be started"; SAV keeps running. |
 | SAV does not close within 180 s | Nothing changed; SAV started again; exit 6; next start reports "not applied". |
 | Installer fails part-way | `.onInstFailed` restores the previous files and restarts SAV; the next start reports "not applied". Measured by the E2E test: program folder byte-identical, with nothing of the new version left. |
-| Restoring the previous files fails | Retried five times over about five seconds, then recorded as `restore-failed`; the next start reports "Unknown". The file that blocked the install is often still held open. It was never changed, and the installer sees that by comparing its bytes with the copy, so this alone does not count as a failure (1.0.3's installer could not tell). A file that was replaced and then held open does, and so does one that cannot be read. Measured by the upgrade test. **Recovery:** as below. |
+| Restoring the previous files fails | Retried five times over about five seconds, then recorded as `restore-failed`. SAV is not started; a message names the setup file that repairs it. The next start, after the repair, reports "Unknown". The file that blocked the install is often still held open. It was never changed, and the installer sees that by comparing its bytes with the copy, so this alone does not count as a failure (1.0.3's installer could not tell). A file that was replaced and then held open does, and so does one that cannot be read. Measured by the upgrade test, the E2E test and in Windows Sandbox. **Recovery:** run the setup file named in the message. |
 | A link appears in the program folder after the failure | No file is written or deleted any more; `restore-failed`; a message names the link; SAV is not started. Measured in Windows Sandbox. **Recovery:** remove the link, run the installer by hand. |
 | Power loss or a killed installer mid-install | Possible mixed program folder. The data folder is untouched. The record says `started:`, so the next start reports "Unknown", never success. **Recovery:** run the previous release's installer (or the new one) by hand. The per-user installer reinstalls over the same folder and keeps data. |
 

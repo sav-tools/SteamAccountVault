@@ -573,7 +573,7 @@ try {
     $mid = Get-Digest $inst; $t = Close-Failed 'rollback-refused-link'; $after = Get-Digest $inst; $started = Test-SavStarts
     Check ((Get-Digest $canary) -eq $c) '17a a folder became a link: the files behind it are untouched'
     Check ($after -eq $mid) '17a and no program file is changed any more'
-    Check ($t -clike '*was not upgraded*NOT completely back in place*link*\cs*' -and $t -notlike '*is back in place*') '17a the message says so and names the link'
+    Check ($t -clike '*was not upgraded*NOT completely back in place*link*\cs*' -and $t -like "*before you start SAV*$new*" -and $t -notlike '*is back in place*') '17a the message says so and names the link'
     Check ((Get-ItemProperty $un).DisplayVersion -eq '1.0.3' -and -not $started) '17a 1.0.3 is still the registered version, and nothing is started'
     cmd /c rd "$inst\cs"; Move-Item -LiteralPath 'C:\cs-away' "$inst\cs"
     Check (Test-Repaired) '17a without the link, running the setup again repairs it'
@@ -584,7 +584,7 @@ try {
     $t = Close-Failed ''; $started = Test-SavStarts
     Check ((Get-Digest $canary) -eq $c) '17b a file became a link: the file behind it is untouched'
     Check ((Get-ItemProperty $reg).UpdateResult -eq 'restore-failed') '17b the update is recorded as "restore-failed"'
-    Check ($t -clike '*NOT completely back in place*link*\SAV.Core.dll*' -and -not $started) '17b the message names it, and SAV is not started'
+    Check ($t -clike '*NOT completely back in place*link*\SAV.Core.dll*' -and $t -like "*before you start SAV*$new*" -and -not $started) '17b the message names it, and SAV is not started'
     cmd /c del "$inst\SAV.Core.dll"; Move-Item -LiteralPath 'C:\file-away' "$inst\SAV.Core.dll"
     Check (Test-Repaired) '17b without the link, running the setup again repairs it'
 
@@ -612,7 +612,7 @@ try {
     Check ($null -ne $h2 -and $second -and $swapped) '17c the link appeared while the rollback was trying again'
     Check ((Get-Digest $canary) -eq $c) '17c the files behind it are untouched'
     Check ($p.ExitCode -eq 5 -and (Get-ItemProperty $reg).UpdateResult -eq 'restore-failed') "17c exit $($p.ExitCode) (5 expected), recorded as ""restore-failed"""
-    Check ($t -clike '*NOT completely back in place*link*\cs*' -and -not $started) '17c the silent update tells the user, and SAV is not started'
+    Check ($t -clike '*NOT completely back in place*link*\cs*' -and $t -like "*before you start SAV*$new*" -and -not $started) '17c the silent update tells the user, and SAV is not started'
     cmd /c rd "$inst\cs"; Move-Item -LiteralPath 'C:\cs-away' "$inst\cs"
     Check (Test-Repaired) '17c without the link, running the setup again repairs it'
 
@@ -654,11 +654,15 @@ try {
         $h = [IO.File]::Open($v, 'Open', 'Read', $(if ($case -eq 'g') { 'None' } else { 'Read' }))
         $t = Close-Failed ''; $h.Dispose()
         $said = (Get-ItemProperty $reg).UpdateResult
-        [void](Wait-Sav); Stop-Sav
-        if ($case -eq 'h') { Check ($t -like '*is back in place*' -and $said -eq 'restored') "17h the same content counts as put back, whatever its date (""$said"")" }
+        $started = Test-SavStarts
+        if ($case -eq 'h') {
+            Check ($t -like '*is back in place*' -and $said -eq 'restored') "17h the same content counts as put back, whatever its date (""$said"")"
+            Check $started '17h everything is back, so SAV is started again'
+        }
         else {
             $what = $(if ($case -eq 'f') { 'other content with the same size and date' } else { 'content that cannot be read' })
             Check ($t -like '*1 item(s)*could not be put back*' -and $said -eq 'restore-failed') "17$case $($what): one item is reported as not put back (""$said"")"
+            Check ($t -like "*so it was not started*To repair it*$new*" -and -not $started) "17$case the message says how to repair it, and SAV is not started"
             Check (Test-Repaired) "17$case running the setup again repairs it"
         }
     }
@@ -678,14 +682,35 @@ try {
         Check ($kept.Count -eq 1 -and $copies -eq $oldNames.Count -and $gone) "17$case (there were $copies copies for $($oldNames.Count) files, and now $(if ($case -eq 'i') { 'there is none' } else { 'one is missing' }))"
         $t = Close-Failed ''
         $said = (Get-ItemProperty $reg).UpdateResult
-        [void](Wait-Sav); Stop-Sav
+        $started = Test-SavStarts
         $lost = @($there | Where-Object { -not (Test-Path -LiteralPath $_) }).Count
         Check ($lost -eq 0) "17$case no file that was there before is deleted ($lost deleted)"
         $n = $(if ($case -eq 'i') { $oldNames.Count } else { 1 })
         Check ($t -like "*not upgraded, and $n item(s)*could not be put back*" -and $said -eq 'restore-failed') "17$case $n item(s) reported as not put back (""$said"")"
+        Check ($t -like "*so it was not started*To repair it*$new*" -and -not $started) "17$case the message says how to repair it, and SAV is not started"
         if ($case -eq 'j') { Check ((Get-FileHash "$inst\SAV.Core.dll").Hash -eq $core103) '17j the other files are put back' }
         Check (Test-Repaired) "17$case running the setup again repairs it"
     }
+
+    # k. a silent update, as SAV runs it, from the folder SAV downloads to; no link.
+    # A file is held once it has been replaced, so the old one cannot be put back.
+    Install-Old; $staged = "$data\updates\SAV_v1.0.4_Setup.exe"
+    New-Item -ItemType Directory -Force (Split-Path $staged) | Out-Null; Copy-Item -LiteralPath $new $staged
+    $h2 = $null; $h = [IO.File]::Open("$inst\zh-Hant\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+    $p = Start-Process -FilePath $staged -ArgumentList '/S', '/UPDATE' -PassThru; [void]$p.Handle
+    while (-not $p.HasExited -and -not $h2) {
+        try { $x = [IO.File]::Open("$inst\SAV.Core.dll", 'Open', 'Read', 'Read'); if ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($x)).Replace('-', '') -eq $script:newCore) { $h2 = $x } else { $x.Dispose() } } catch { }
+        Start-Sleep -Milliseconds 5
+    }
+    $t = ''; try { [void](Wait-Control 'OK' 'Button' 30); Save-Screen 'silent-update-needs-repair'; $t = Push-BoxButton 'OK' 30 } catch { Write-Log '      no message' }
+    [void]$p.WaitForExit(60000); if ($h2) { $h2.Dispose() }; $h.Dispose(); $started = Test-SavStarts
+    $said = (Get-ItemProperty $reg).UpdateResult
+    Check ($null -ne $h2 -and $p.ExitCode -eq 5 -and $said -eq 'restore-failed') "17k silent update, a replaced file held open: exit $($p.ExitCode), recorded as $said"
+    Check ($t -like "*1 item(s)*could not be put back*so it was not started*To repair it*$staged*") '17k the silent update says so, and names the setup file'
+    Check (-not $started) '17k SAV is not started'
+    if (Test-Path -LiteralPath $staged) { $code = Invoke-Setup $staged @('/S') } else { $code = 'gone' }
+    Check ($code -eq 0 -and (Get-FileHash "$inst\SAV.Core.dll").Hash -eq $script:newCore -and (Get-ItemProperty $un).DisplayVersion -eq '1.0.4') "17k that file repairs it (exit $code)"
+    Start-Process -FilePath $exe; Check ($null -ne (Wait-Sav)) '17k and SAV starts'; Stop-Sav
     Uninstall-Silently; Remove-AllData
 
     Check ((Get-SteamState) -eq $steamBefore) '12 the decoy Steam folder and Steam settings are unchanged'

@@ -77,6 +77,10 @@ after the failure, the setup took the old files for its own, **deleted them, and
 the old version was back**. It now remembers which files were there before. One whose
 copy is gone is left alone and counts as not put back.
 
+The reviewer accepted these. One precaution was then added: when the old version could
+not be put back completely, an update no longer starts SAV. It shows a message with the
+setup file that repairs it.
+
 Two display faults are fixed as well. Both were in 1.0.3:
 
 1. When a record in SAV's own database was damaged, the warning over the
@@ -102,9 +106,9 @@ with the old layout. The screens were also looked at in both languages.
 | Recovery grid: damaged, missing and locked database files | 1,152 of 1,152 rows clean |
 | What the finished build ships (`tools/Test-ShippedDependencies.ps1`) | .NET 10.0.16, SQLite 3.55.0, 13 packages and runtime packs with 0 published advisories. The same check fails on 1.0.3, as it should |
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
-| Installer over the released 1.0.3 files, separate test identity | 82 of 82 pass |
-| In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
-| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 133 of 133 pass, with Smart App Control turned off there |
+| Installer over the released 1.0.3 files, separate test identity | 86 of 86 pass |
+| In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 37 of 37 pass |
+| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 143 of 143 pass, with Smart App Control turned off there |
 | Hostile input against the shipped files, in Windows Sandbox | 84 of 84 pass |
 | SAV's database code killed 20 times while removing old text (`tools/security-test`) | 20 of 20 recovered, 451 of 451 checks pass |
 | Two real Windows users in Windows Sandbox | 56 of 56 pass |
@@ -121,8 +125,9 @@ the shortcuts and the data are compared with what was there before. In one more
 case a replaced file is held open so that it cannot be put back: the setup
 reports that, and running the old setup again repairs it.
 
-The in-app test covers a tampered download, two kinds of failed install, and a
-clean update. In both, the user's real SAV, its data and Steam's
+The in-app test covers a tampered download, two failed installs that are undone, one
+that cannot be undone completely, and a clean update. In the third, SAV stays closed
+and the setup file named in the message repairs the installation. In both tests, the user's real SAV, its data and Steam's
 login settings were compared before and after and had not changed.
 
 One .NET file has its build number in its name, so it changes with every
@@ -160,7 +165,9 @@ and date but other content, and one that could not be read, were both reported a
 put back. Each time the setup worked again once the cause was gone. The old content
 under another date counted as put back. With the setup's copy of 1.0.3 deleted, all of
 it or one file, no file that was there before was deleted and each was reported; the
-setup before this fix (`3ba8e19`) deletes them. The setup of `1dd9b8f` fails the cases that
+setup before this fix (`3ba8e19`) deletes them. In every such case SAV stays closed and
+the message names the setup file, in a silent update too; when everything is back, SAV
+starts again. The setup of `1dd9b8f` fails the cases that
 matter here: it writes through the links, says the old version is back, and accepts
 the file with other content.
 

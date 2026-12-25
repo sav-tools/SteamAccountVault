@@ -734,6 +734,12 @@ application, and nothing stops a future edit breaking it silently.
   again before a failed setup puts the old version back. It is a guard against
   accidents, not against a program running as you that swaps a folder at the very
   moment a file is written.
+- **If the old version cannot be put back completely, SAV stays closed until you
+  repair it.** The setup says so and names the setup file to run again. Run it before
+  you start SAV: a start from the shortcut is not prevented, may not work, and removes
+  the setup file that SAV had downloaded. After the repair SAV says once that it could
+  not confirm the result of that update. A setup run by
+  hand with `/S` shows no message; exit code 5 says only that it failed.
 - **If a link appears while a setup is failing, the old version is not put back.**
   The setup touches no more files, names the link and does not start SAV. Remove the
   link and run the setup again.

@@ -21,8 +21,8 @@ Everything else in SAV looks and works as before.
 - **Safer failed upgrades.** If an upgrade fails part-way or you cancel it, SAV's
   setup puts the old version back, whether you ran it by hand or SAV did. Before,
   running the setup by hand had no way back, and an update from inside SAV could
-  leave one language folder on the new version. If a file cannot be put back, the
-  setup says so.
+  leave one language folder on the new version. If a file cannot be put back, SAV is
+  not started, and the setup says how to repair it.
 - **Links in the program folder.** If SAV's program folder, or a file or folder
   of SAV's in it, is a link to somewhere else, setup and uninstall stop and
   change nothing.
@@ -75,7 +75,7 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 - **ترقية فاشلة أكثر أمانًا.** إذا فشلت الترقية في منتصفها أو ألغيتها يعيد المثبّت
   الإصدار القديم، سواء شغّلته أنت أو شغّله <span dir="ltr">SAV</span>. لم يكن هناك سابقًا رجوع عند تشغيل المثبّت
   يدويًا، وكان التحديث من داخل <span dir="ltr">SAV</span> قد يترك مجلد لغة واحدًا على الإصدار الجديد. وإذا تعذّرت
-  إعادة ملف فإن المثبّت يخبرك بذلك.
+  إعادة ملف فلن يُشغَّل <span dir="ltr">SAV</span>، ويخبرك المثبّت بطريقة الإصلاح.
 - **الروابط داخل مجلد البرنامج.** إذا كان مجلد <span dir="ltr">SAV</span> أو أحد ملفاته أو مجلداته رابطًا إلى مكان
   آخر، يتوقف التثبيت أو الإزالة ولا يتغيّر شيء.
 - **ملفات <span dir="ltr">Steam</span> التالفة.** كان ملف إعدادات شديد التلف من <span dir="ltr">Steam</span> قد يجمّد نافذة <span dir="ltr">SAV</span>، ولم يعد

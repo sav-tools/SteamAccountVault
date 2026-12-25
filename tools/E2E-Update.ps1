@@ -36,6 +36,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'upgrade-test\SetupBox.ps1')
 $dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
 $makensis = Join-Path $root '.tools\nsis\nsis-3.13\makensis.exe'
 
@@ -270,11 +271,9 @@ try {
     Stop-TestSav
     Note ("B: log: " + (($r.Log | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' | '))
     # The lock is held for the whole attempt, so the copy back also meets it.
-    # That file was never written, and since 1.0.4 the installer can tell (same
-    # length and write time as its copy), so it records "restored". The folder
-    # check below shows the files really are the old ones. "restore-failed" is
-    # reached in tools\upgrade-test, scenario J, and its verdict, Unknown, in
-    # UpdatePolicyTests.
+    # That file was never written, and since 1.0.4 the installer can tell (the
+    # same bytes as its copy), so it records "restored". The folder check below
+    # shows the files really are the old ones. "restore-failed" is B3.
     Check ($r.Outcome -like 'NotApplied running=1.0.3 * record=restored') "B: next start reports NotApplied from the installer's restored record ($($r.Outcome))"
     Check ((Get-Item $exe).VersionInfo.ProductVersion -like '1.0.3*') 'B: 1.0.3 files are back'
     Check ((Get-TreeDigest $testInstall) -eq $before) 'B: program folder byte-identical to before the attempt'
@@ -298,6 +297,39 @@ try {
     Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'B2: registered version still 1.0.3'
     Remove-Item -LiteralPath $blocker -Recurse -Force
     Check-Sentinels 'B2'
+
+    # ------ B3: the old version cannot be put back: SAV must stay closed
+    # One library is held as soon as it has been replaced, so the rollback is not
+    # complete. The setup must say so although it is silent, name the file that
+    # repairs it (the one SAV downloaded, which the user has never seen), and not
+    # start SAV. That file must then really repair it.
+    $lib = Join-Path $testInstall 'SAV.Core.dll'; $was = (Get-FileHash -LiteralPath $lib).Hash
+    $staged = Join-Path $testData 'updates\SAV_v1.0.4_Setup.exe'
+    $locked = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read'); $h2 = $null; $said = ''; $setup = $null
+    try {
+        [void](Start-Process -FilePath $exe -ArgumentList '--e2e-update' -PassThru)
+        $until = (Get-Date).AddSeconds(120)
+        $h2 = Wait-Replaced { (Get-Date) -gt $until } $lib $was
+        $setup = Get-Process | Where-Object { try { $_.Path -eq $staged } catch { $false } } | Select-Object -First 1
+        if ($setup) { [void]$setup.Handle; $said = Close-SetupBox $setup; if (-not $setup.WaitForExit(60000)) { $setup.Kill() } }
+    } finally { $locked.Dispose(); if ($h2) { $h2.Dispose() } }
+    Start-Sleep -Seconds 6
+    $running = @(Get-Process -Name SteamAccountVault -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $exe } catch { $false } }).Count
+    Check ($null -ne $h2 -and $null -ne $setup -and $setup.ExitCode -eq 5) 'B3: SAV started the update, which failed with a replaced file held open'
+    Check ((Get-ItemProperty "HKCU:\Software\$short").UpdateResult -eq 'restore-failed') 'B3: the installer recorded "restore-failed"'
+    Check ($said -like "*could not be put back*so it was not started*To repair it*$staged*") 'B3: the silent update says so, and names the setup file SAV downloaded'
+    Check ($running -eq 0) 'B3: SAV is not started again'
+    $p = Start-Process -FilePath $staged -ArgumentList '/S' -PassThru -Wait
+    Check ($p.ExitCode -eq 0 -and (Get-Item $exe).VersionInfo.ProductVersion -like '1.0.4*' -and (Get-FileHash -LiteralPath $lib).Hash -ne $was) 'B3: that file repairs the installation'
+    $r = Run-Update 60
+    Stop-TestSav
+    Check ($r.Outcome -like 'Unknown running=1.0.4 *') "B3: SAV starts again, and claims no success for that update ($($r.Outcome))"
+    Check-Sentinels 'B3'
+    # Back to 1.0.3 for the clean update.
+    Start-Process -FilePath (Join-Path $testInstall 'Uninstall.exe') -ArgumentList '/S' -Wait
+    for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $testInstall); $i++) { Start-Sleep -Seconds 1 }
+    $p = Start-Process -FilePath $oldSetup -ArgumentList '/S' -PassThru -Wait
+    if ($p.ExitCode -ne 0 -or (Get-Item $exe).VersionInfo.ProductVersion -notlike '1.0.3*') { throw '1.0.3 did not install again' }
 
     # ------------------------------------------------- A: a clean update
     $r = Run-Update 180

@@ -59,6 +59,9 @@ never published.
   cannot be copied back, the setup compares it with its copy byte by byte. If they
   differ, or the file cannot be read, it counts as not put back. An old file whose
   copy has disappeared from the temporary folder is left alone and counted the same way.
+- **An update that cannot put the old version back does not start SAV.** Before, it
+  started whatever was in the folder. Now a message says what happened and which
+  setup file to run to repair it. When everything is back, SAV starts as before.
 - **A failed update puts back every old file.** When an update failed while
   writing one of the language folders, the other files in that folder stayed on
   the new version. SAV recorded that the restore had failed, but the folder was
