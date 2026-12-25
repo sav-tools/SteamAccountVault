@@ -209,8 +209,9 @@ are unaffected either way.
 asks what to do with SAV's local data. **Keep** is selected; **Delete** asks you
 to confirm, and cannot be undone. A portable copy on the same Windows account
 uses the same data, so close it first and expect it to lose that data too. Files
-you put in the folder yourself are left alone. **To remove the portable
-version,** close it and delete its folder.
+you put in the folder yourself are left alone. If a file of SAV's cannot be
+deleted, the last message says so; it may hold a copy of your account list.
+**To remove the portable version,** close it and delete its folder.
 
 Choose Delete, or delete `%LOCALAPPDATA%\SteamAccountVault` by hand, **only** if
 you also want to lose your labels, groups, history, settings and local backups, and keep a copy first if

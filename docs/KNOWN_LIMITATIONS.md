@@ -55,7 +55,8 @@ Version 1.0.4, 2026-12-25. Read this before relying on SAV.
 - **Cancelling a switch, or a failed registry write, with real Steam.** Both are
   covered by simulation only. They were not provoked on real accounts.
 - **Switching while Steam is mid-update.**
-- **Windows 10**, and any computer other than the one described above.
+- **Windows 10**, and any computer other than the one described above. Whether SAV
+  works on Windows 10 is not known.
 - **An update installed from a release published on GitHub.** See "Updates"
   at the end.
 
@@ -718,10 +719,20 @@ application, and nothing stops a future edit breaking it silently.
   newer than your version could be offered as the newest. If the file cannot be
   read or written, SAV offers nothing.
 - **The installer's own pages are in English only.** SAV itself has Arabic.
-- **Rollback covers a failed install, not a power cut.** If Windows loses power
-  while the installer is copying files, the program folder may hold a mix of
-  versions. Your data folder is not touched. Run either version's installer by
+- **Rollback covers a failed or cancelled install, not a power cut.** If Windows
+  loses power, or the setup is ended by force, while it is copying files, the
+  program folder may hold a mix of versions. Your data folder is not touched. Run either version's installer by
   hand to repair it; the next start reports the update result as unknown.
+- **When a setup with pages fails, the old version comes back as you close its
+  window.** Until then the program folder holds a mix, so close that window before
+  starting SAV.
+- **A setup that has finished its work cannot be taken back.** Shortcuts are made
+  last. If one cannot be made, the new version stays installed without it.
+- **Links are refused inside SAV's program folder, not above it.** Moving
+  `Programs` or a whole profile to another drive with a link is an ordinary
+  setup, so SAV installs there. The check is made once, before anything changes:
+  it is a guard against accidents, not against a program running as you that
+  swaps a folder in the middle.
 - **Portable copies are updated by hand.** SAV downloads and verifies the zip
   and shows it; extracting it is up to you.
 - **One end-to-end machine.** The update flow was tested end to end on one

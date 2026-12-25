@@ -248,20 +248,28 @@ Anything else is treated as portable (see below).
    2. It waits up to 180 s for SAV to close, which includes any database work
       SAV does while closing. If SAV never closes, it changes nothing, starts
       SAV and exits with code 6.
-   3. It copies the current program files aside. If the copy fails, it
-      changes nothing (exit 4).
+   3. It looks at the program folder and every path in it that it is about to
+      write or delete. At a link, or at something Windows will not describe,
+      it changes nothing (exit 2). Then it copies aside each of those files that
+      exists, and notes its registry values. If that fails, it changes nothing
+      (exit 4).
    4. It records `started:<version>`, then writes the files.
       `AllowSkipFiles off`: a file that cannot be written fails the install
       rather than being skipped.
-   5. On failure after that point, `.onInstFailed` puts the previous files
-      back, records `restored` (or `restore-failed` if the copy back reported
-      an error), and exits with code 5. A failure before any file was written
+   5. On failure after that point, `.onInstFailed` puts the previous files and
+      registry values back and removes files the previous version did not have.
+      It records `restored`, or `restore-failed` if anything could not be put
+      back, and exits with code 5. A failure before any file was written
       keeps its own exit code and restores nothing, because nothing changed.
    6. On success it records `installed:<version>`.
    7. Either way it starts SAV again from the program folder (never from the
       staging folder, so that folder is not on SAV's DLL search path).
    8. The data folder (`%LOCALAPPDATA%\SteamAccountVault`) is never part of
       any of this.
+
+   Steps 3 and 5 are the same when the user runs the installer by hand, with or
+   without `/S`. It then shows what happened instead of recording it, and does
+   not start SAV.
 5. **Next start** (`UpdateStartup.Resolve`): the note is judged against the
    version that is actually running AND the installer's record, which SAV
    then deletes.
@@ -318,8 +326,8 @@ Most of these rules sit outside the update code itself:
 | Staged file replaced after download | Refused at handoff (`HashMismatch`); no note written; nothing started. |
 | Installer will not start | Lease released, note cleared, switching resumed; state "installer could not be started"; SAV keeps running. |
 | SAV does not close within 180 s | Nothing changed; SAV started again; exit 6; next start reports "not applied". |
-| Installer fails part-way | `.onInstFailed` restores the previous files and restarts SAV; the next start reports "not applied". Files that exist only in the new version may remain; the previous version does not load them (its `.deps.json` lists what it uses). Measured by the E2E test: program folder byte-identical for every file the previous version had. |
-| Restoring the previous files fails | Retried five times over about five seconds, then recorded as `restore-failed`; the next start reports "Unknown". This includes the common case where the file that blocked the install is still held open: that file was never changed, but the installer cannot tell, so it does not claim a clean restore. Measured by the E2E test (lock held throughout: Unknown, program folder byte-identical). **Recovery:** as below. |
+| Installer fails part-way | `.onInstFailed` restores the previous files and restarts SAV; the next start reports "not applied". Measured by the E2E test: program folder byte-identical, with nothing of the new version left. |
+| Restoring the previous files fails | Retried five times over about five seconds, then recorded as `restore-failed`; the next start reports "Unknown". The file that blocked the install is often still held open. It was never changed, and the installer recognises that by its length and write time, so this alone does not count as a failure (1.0.3's installer could not tell). A file that was replaced and then held open does. Measured by the upgrade test. **Recovery:** as below. |
 | Power loss or a killed installer mid-install | Possible mixed program folder. The data folder is untouched. The record says `started:`, so the next start reports "Unknown", never success. **Recovery:** run the previous release's installer (or the new one) by hand. The per-user installer reinstalls over the same folder and keeps data. |
 
 ## Key management and rotation policy

@@ -2,11 +2,12 @@
 
 2026-12-25. One Windows 11 computer, and a clean Windows Sandbox on it for the
 installer, the two-user test and hostile input. Simulated and real-Steam results are kept
-apart. When this was written there was no real-Steam result for this version.
+apart; the real ones are three switches and two restarts, below the simulated
+table.
 
-This file is inside the packages it describes, so it cannot hold results
-measured on them. The numbers come from builds of this version made just before
-the final packaging.
+This file is inside the packages it describes, so its numbers were written before
+the final packaging. Every simulated check in the table was then run again on the
+final files with the same result; the logs are kept outside the packages.
 
 ## What changed, and so what was tested
 
@@ -30,6 +31,31 @@ four need a damaged file or a planted link in the user's own folders:
 
 Each has a unit test that fails without its fix.
 
+An independent review of the first 1.0.4 candidate (public commit `3bbe693`) then
+found these, fixed here:
+
+1. **Deleting data at uninstall missed two kinds of file** that SAV's recovery
+   really leaves: `.db.owed` and backups set aside from `.bak.new`. It could also
+   have taken a file of the user's named like one, such as
+   `accounts.db.bak.kept-personal-backup.txt`. The list was
+   written by hand, and so was the list in the test, with the same gap. Now a
+   test runs SAV's own store and recovery code and compares what they leave with
+   the uninstaller's list, and the Sandbox test does it with the shipped files.
+   The closing message no longer calls the data deleted when a file of SAV's is
+   still there.
+2. **An upgrade by hand had no way back.** Only an update started by SAV had.
+   Both now restore the old program files, the uninstaller, the ownership mark
+   and the Windows registration.
+3. **Links inside the program folder were followed.** Setup and uninstall now
+   look at every path they are about to touch and stop, with nothing changed, at
+   a link or at something they cannot examine.
+4. **Saving settings** removed a leftover temporary file and then opened that
+   name. It now creates the file or fails.
+5. **One of the tests against the real Steam client** picked the wrong account
+   while Steam was in an offline session. The same code now also runs on
+   simulated Steam: closed, online, offline, in a game, and with no second
+   account.
+
 Two display faults are fixed as well. Both were in 1.0.3:
 
 1. When a record in SAV's own database was damaged, the warning over the
@@ -47,7 +73,7 @@ with the old layout. The screens were also looked at in both languages.
 
 | Check | Result |
 |---|---|
-| Unit and desktop tests, simulated Steam only | 863 of 863 pass (712 + 151) |
+| Unit and desktop tests, simulated Steam only | 905 of 905 pass (754 + 151) |
 | Tests that need the real Steam client | 8 skipped, not run |
 | PowerShell reference suite, synthetic data | 50 of 50 pass |
 | SQLite engine loaded by SAV | 3.55.0, asserted by a test (at least 3.54.0) |
@@ -55,9 +81,9 @@ with the old layout. The screens were also looked at in both languages.
 | Recovery grid: damaged, missing and locked database files | 1,152 of 1,152 rows clean |
 | What the finished build ships (`tools/Test-ShippedDependencies.ps1`) | .NET 10.0.16, SQLite 3.55.0, 13 packages and runtime packs with 0 published advisories. The same check fails on 1.0.3, as it should |
 | `dotnet list package --vulnerable` | Clean, as it also was for 1.0.3: it does not see the two problems fixed here |
-| Installer over the released 1.0.3 files, separate test identity | 47 of 47 pass |
+| Installer over the released 1.0.3 files, separate test identity | 82 of 82 pass |
 | In-app update from the released 1.0.3 code (.NET 10.0.15), separate test identity, throwaway key, releases read from a local folder instead of GitHub | 30 of 30 pass |
-| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 56 of 56 pass, with Smart App Control turned off there |
+| Real 1.0.3 and 1.0.4 installers in Windows Sandbox, every page clicked with the mouse (`tools/installer-test`) | 97 of 97 pass, with Smart App Control turned off there |
 | Hostile input against the shipped files, in Windows Sandbox | 84 of 84 pass |
 | SAV's database code killed 20 times while removing old text (`tools/security-test`) | 20 of 20 recovered, 451 of 451 checks pass |
 | Two real Windows users in Windows Sandbox | 56 of 56 pass |
@@ -67,8 +93,15 @@ with the old layout. The screens were also looked at in both languages.
 The installer test covers a refusal while SAV runs, a normal upgrade, an update
 that fails before and one that fails after the renamed .NET file is written
 (both put the old files back and leave no new one), a clean update, and the
-uninstall. The in-app test covers a tampered download, two kinds of failed
-install, and a clean update. In both, the user's real SAV, its data and Steam's
+uninstall. Upgrades by hand are stopped at four points: in the first language
+folder, in the last, at the ownership mark, and at the uninstaller, the last file
+written. Each time the program folder, the uninstall entry, SAV's registry key,
+the shortcuts and the data are compared with what was there before. In one more
+case a replaced file is held open so that it cannot be put back: the setup
+reports that, and running the old setup again repairs it.
+
+The in-app test covers a tampered download, two kinds of failed install, and a
+clean update. In both, the user's real SAV, its data and Steam's
 login settings were compared before and after and had not changed.
 
 One .NET file has its build number in its name, so it changes with every
@@ -81,8 +114,20 @@ from the last page and from the desktop, and the Installed apps entry. It
 uninstalls keeping the data (the default) and deleting it. Deleting removed
 every file SAV creates and nothing else: the user's own files in the same
 folder stayed, nothing was deleted through a folder link, and it was refused
-while a portable copy ran or another program held the database. A decoy Steam
-folder and Steam's registry settings were the same before and after.
+while a portable copy ran or another program held the database. With a backup held
+by another program, or a file Windows would not let go, everything else was
+deleted and the closing message said that not all of it was. A decoy Steam folder
+and Steam's registry settings were the same before and after.
+
+It also cancels upgrades by hand, before they start and in the middle, refuses the
+setup its registry entry or its copy of the old files, and lets a first install
+fail. Then it puts links in the way. With a language folder, a program file, a file
+only an older version had, or the program itself replaced by a link, setup and
+uninstall stopped with nothing changed; an update was tried with the folder only.
+With the whole program folder a link, or not open to listing, setup stopped;
+uninstall was not tried there. Files behind the links were the same before and
+after. A link of the user's own in the program folder, under a name SAV does not
+use, was left alone.
 
 A clean Windows Sandbox has Smart App Control on. It was turned off inside the
 Sandbox, which is erased when it closes, because nothing without an
@@ -135,13 +180,22 @@ folders and a normal one, and changed no file in them. A crash note was forced: 
 group, note, Windows user name or full SteamID, and neither did the diagnostic
 report.
 
-## Not tested when this was written
+## Real Steam, kept apart from the numbers above
 
-- **Real Steam switches with 1.0.4.** They were made with 1.0.3; see
-  `REAL_TEST_RESULTS.md`.
+Three switches (offline to online, online to online, online to offline) and two
+Steam restarts by hand, one online and one offline, were made with the user's real
+accounts. SAV reported each switch as confirmed, Steam's own values agreed, and
+Steam came back on the right account both times. They were made with the first
+1.0.4 candidate, `3bbe693`. The changes made after it are listed above; none is in
+the code that switches accounts, reads Steam or confirms a switch, so the switches
+were not repeated. Details: `REAL_TEST_RESULTS.md`.
+
+## Not tested
+
+- **Real Steam switches with the final build**, for the reason just given.
 - **A Windows administrator, or malware running as the same user.** SAV does not
   claim to stop either; see `THREAT_MODEL.md`.
-- **Windows 10, or a second computer.** The Sandbox is a clean Windows, but of
-  the same version, on the same computer, with an administrator account and no
-  Steam.
+- **Windows 10, or a second computer.** Windows 11 is the only system this version
+  is known to work on. The Sandbox is a clean Windows, but of the same version, on
+  the same computer, with an administrator account and no Steam.
 - **An update downloaded from GitHub.** Not possible before publication.

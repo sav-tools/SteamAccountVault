@@ -120,6 +120,9 @@ if ($Stage -eq 'build') {
             $pr += ('!insertmacro PruneDirIfNew "' + $d.FullName.Substring($full.Length + 1) + '"')
         }
         [IO.File]::WriteAllLines((Join-Path $src 'installer\rollback-prune.nsh'), $pr, (New-Object Text.UTF8Encoding $false))
+        # The two lists above are what installers up to 1.0.3 are built with;
+        # the current one uses these.
+        & (Join-Path $root 'tools\Write-ProgramLists.ps1') -Payload $out -Installer (Join-Path $src 'installer')
         $setup = Join-Path $T "SAV_v${v}_Setup.exe"
         & $makensis "/DVERSION=$v" "/DSOURCE=$out" "/DOUTFILE=$setup" "/DSHORTNAME=$short" "/DAPPNAME=$appName" `
             (Join-Path $src 'installer\SAV_Setup.nsi') | Out-Null
@@ -266,11 +269,13 @@ try {
     try { $r = Run-Update 180 } finally { $locked.Dispose() }
     Stop-TestSav
     Note ("B: log: " + (($r.Log | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' | '))
-    # The lock is held for the whole attempt, so the copy back also meets it
-    # and the installer honestly records restore-failed: SAV must then say
-    # Unknown, never success and never "nothing changed" on its own say-so.
-    # The folder check below shows the files really are the old ones.
-    Check ($r.Outcome -like 'Unknown running=1.0.3 * record=restore-failed') "B: next start reports Unknown from the installer's restore-failed record ($($r.Outcome))"
+    # The lock is held for the whole attempt, so the copy back also meets it.
+    # That file was never written, and since 1.0.4 the installer can tell (same
+    # length and write time as its copy), so it records "restored". The folder
+    # check below shows the files really are the old ones. "restore-failed" is
+    # reached in tools\upgrade-test, scenario J, and its verdict, Unknown, in
+    # UpdatePolicyTests.
+    Check ($r.Outcome -like 'NotApplied running=1.0.3 * record=restored') "B: next start reports NotApplied from the installer's restored record ($($r.Outcome))"
     Check ((Get-Item $exe).VersionInfo.ProductVersion -like '1.0.3*') 'B: 1.0.3 files are back'
     Check ((Get-TreeDigest $testInstall) -eq $before) 'B: program folder byte-identical to before the attempt'
     Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'B: registered version still 1.0.3'

@@ -1674,9 +1674,7 @@ public sealed partial class ShellViewModel : ObservableObject
         // Computed OUTSIDE the try, so the catch can name it. The store takes
         // this backup before it touches anything, which means a failed re-key
         // still leaves a full copy of the database on disk.
-        var backup = Path.Combine(
-            Path.GetDirectoryName(_databasePath) is { Length: > 0 } d ? d : ".",
-            $"accounts.before-rekey-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.db");
+        var backup = AccountStore.BeforeRekeyPath(_databasePath, DateTimeOffset.Now);
 
         try
         {

@@ -55,7 +55,7 @@ $includeExact = @(
     '.gitignore', 'Directory.Build.props', 'SteamAccountVault.slnx', 'nuget.config', 'global.json',
     'LICENSE', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'SECURITY.md', 'CONTRIBUTING.md',
     'README.md', 'README_EN.md', 'README_AR.md',
-    'tools/build.ps1', 'tools/package.ps1', 'tools/Get-Nsis.ps1', 'tools/E2E-Update.ps1',
+    'tools/build.ps1', 'tools/package.ps1', 'tools/Write-ProgramLists.ps1', 'tools/Get-Nsis.ps1', 'tools/E2E-Update.ps1',
     'tools/Test-PublicPrivacy.ps1', 'tools/Export-Public.ps1', 'tools/Test-ShippedDependencies.ps1',
     'prototype/Check-NoIdentifiers.ps1', 'prototype/Run-Tests.ps1', 'prototype/SteamAccountVault.psm1'
 )

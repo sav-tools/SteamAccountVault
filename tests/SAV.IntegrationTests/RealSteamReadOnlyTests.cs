@@ -161,20 +161,11 @@ public class RealSteamReadOnlyTests
         }
 
         // A dry run must remain completely inert.
-        var target = accounts.First(a =>
-            active.Identity is null || a.Identity.AccountId != active.Identity.Value.AccountId);
         var before = File.GetLastWriteTimeUtc(
             Path.Combine(Adapter.GetInstall().InstallPath!, "config", "loginusers.vdf"));
 
-        var report = await coordinator.SwitchAsync(new SwitchRequest
-        {
-            TargetAccountName = target.AccountName,
-            Execute = false,
-        });
+        await DryRunCheck.EveryDryRunIsInert(Adapter);
 
-        Assert.Equal(SwitchOutcome.DryRunOk, report.Outcome);
-        Assert.True(report.DryRun);
-        Assert.False(report.VerifiedActive);
         Assert.Equal(before, File.GetLastWriteTimeUtc(
             Path.Combine(Adapter.GetInstall().InstallPath!, "config", "loginusers.vdf")));
     }

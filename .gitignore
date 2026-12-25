@@ -16,8 +16,8 @@ release/
 # downloaded third-party toolchain (NSIS); not ours to commit
 .tools/
 __pycache__/
-installer/uninstall-files.nsh
-installer/rollback-prune.nsh
+installer/program-files.nsh
+installer/program-dirs.nsh
 
 # E2E update test report (tools/E2E-Update.ps1)
 e2e-update-result.txt

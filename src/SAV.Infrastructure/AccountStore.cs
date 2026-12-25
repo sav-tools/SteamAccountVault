@@ -1873,6 +1873,15 @@ public sealed class AccountStore : IDisposable
         return kept;
     }
 
+    /// <summary>
+    /// Where the backup made before <see cref="StartAgainOnThisMachine"/> goes.
+    /// The uninstaller deletes this name when the user asks for it, so a change
+    /// here needs one in installer/SAV_Setup.nsi; a test compares them.
+    /// </summary>
+    public static string BeforeRekeyPath(string databasePath, DateTimeOffset now) => Path.Combine(
+        Path.GetDirectoryName(databasePath) is { Length: > 0 } folder ? folder : ".",
+        $"accounts.before-rekey-{now:yyyyMMdd-HHmmss}.db");
+
     public void BackupTo(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

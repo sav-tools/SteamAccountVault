@@ -26,7 +26,7 @@ never published.
 - **Keep or delete your SAV data when uninstalling.** Keep is the default, and a
   silent uninstall always keeps. Delete asks for confirmation, is refused while
   a portable copy is running, removes only files SAV creates, and never touches
-  Steam.
+  Steam. If one of those files cannot be deleted, the closing message says so.
 
 ### Fixed
 - **A damaged Steam file could freeze SAV.** Very long runs of blank lines in
@@ -35,7 +35,7 @@ never published.
   gave an empty list with no reason, and Steam's number for "no account" was
   listed as an account.
 - **Saving settings never writes through a link** left under its temporary
-  file name.
+  file name, and never opens a file that took that name in between.
 - **The warning over the account list names the right cause.** A damaged record
   in SAV's own database was reported as Steam's list being unreadable.
 - **A long group name no longer cuts off a card's button.** The card grows to
@@ -44,6 +44,14 @@ never published.
 - **An upgrade removes program files the new version no longer has.** One
   runtime file carries its build number in its name. Without this, the old one
   would have stayed in the program folder, also after uninstalling.
+- **A failed or cancelled upgrade by hand puts the old version back.** Only an
+  update started from inside SAV had a way back; running the setup yourself could
+  leave a mix of two versions. The program files, the uninstaller and the Windows
+  registration are now all restored, and the setup says if anything could not be.
+  A first install that fails removes what it wrote.
+- **Setup and uninstall do not follow links in the program folder.** If the
+  folder, or anything of SAV's in it, is a link or cannot be examined, they stop
+  before changing anything.
 - **A failed update puts back every old file.** When an update failed while
   writing one of the language folders, the other files in that folder stayed on
   the new version. SAV recorded that the restore had failed, but the folder was
@@ -61,8 +69,10 @@ never published.
 - Two real Windows users and hostile input were tested in Windows Sandbox
   against the shipped files, and SAV's database code was killed 20 times while
   it removed old plain text; see `docs/TEST_REPORT_1.0.4.md`.
-- The upgrade test starts from the released 1.0.3 files and also covers a
-  failed update with rollback.
+- The upgrade test starts from the released 1.0.3 files and also covers failed
+  updates and failed upgrades by hand, stopped early and late.
+- The list of data files the uninstaller deletes is compared with the files that
+  SAV's own store and recovery code really leave (`UninstallDataListTests`).
 
 ## 1.0.3 -- 2026-12-21
 

@@ -177,9 +177,11 @@ function Uninstall-Silently {
     for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath $inst); $i++) { Start-Sleep -Milliseconds 500 }
     Start-Sleep -Milliseconds 500
 }
-# Every name SAV uses in its data folder (docs/PRIVACY_POLICY.md), as stand-ins.
+# Names SAV uses in its data folder, as stand-ins: the ones only a killed process
+# or an older version leaves. The rest are made by SAV's own shipped code, see
+# Add-RealFiles. UninstallDataListTests compares the uninstaller's list with it.
 $names = @('accounts.db', 'accounts.db-wal', 'accounts.db-shm', 'accounts.db-journal', 'accounts.db.tmp', 'accounts.db.bak', 'accounts.db.bak.1',
-    'accounts.db.bak.new', 'accounts.db.bak.tmp', 'accounts.db.bak.1.tmp', 'accounts.db.bak.1.owed', 'accounts.db.bak.kept-20260101-000000', 'accounts.db.bak.1.kept-20260101-000000-2',
+    'accounts.db.bak.new', 'accounts.db.bak.tmp', 'accounts.db.owed', 'accounts.db.bak-wal', 'accounts.db.bak.kept-20260101-000000-2', 'accounts.db.bak.kept-20260101-000000-0123456789abcdef0123456789abcdef', 'accounts.db.bak.kept-20260101-000000-wal', 'accounts.db.damaged-20260101-000000-3-journal', 'accounts.before-rekey-20260101-000000.db', 'accounts.before-rekey-20260101-000000.db.tmp', 'accounts.db.bak.new.tmp', 'accounts.db.bak.new.tmp-journal', 'accounts.db.bak.new.kept-20260101-000000', 'demo.db.owed', 'demo.db.bak.new.kept-20260101-000000', 'accounts.db.bak.1.tmp', 'accounts.db.bak.1.owed', 'accounts.db.bak.kept-20260101-000000', 'accounts.db.bak.1.kept-20260101-000000-2',
     'accounts.db.damaged-20260101-000000', 'accounts.db.damaged-20260101-000000-wal', 'accounts.before-rekey-20260101-000000.db', 'accounts.settings.json', 'accounts.settings.json.tmp',
     'demo.db', 'demo.db.bak', 'demo.db.bak.1', 'demo.settings.json', 'errors.log', 'errors.log.1', 'catalog.json', 'catalog.json.bak', 'catalog.json.lock', 'appearance.txt', 'appearance.txt.lock',
     'updates\update-state.json', 'updates\pending-update.json', 'updates\SAV_v1.0.4_Setup.exe', 'updates\SAV_v1.0.4_Setup.exe.partial', 'updates\SAV_v1.0.4_Portable_win-x64.zip')
@@ -191,6 +193,42 @@ function Add-SeedData([string[]]$extra) {
         New-Item -ItemType Directory -Force -Path (Split-Path $f) | Out-Null
         [IO.File]::WriteAllText($f, "stand-in $n")
     }
+}
+# SAV's shipped store and recovery code fill the data folder with the files they
+# really leave (tools\security-test\RecoveryArtifacts.cs).
+function Add-RealFiles {
+    $o = & 'C:\harness\SavSecurityTest.exe' 'recovery-files' $data
+    if ($LASTEXITCODE -ne 0) { throw "the test program failed: $($o -join ' | ')" }
+    return @($o | Where-Object { $_ -like 'INFO  made *' } | ForEach-Object { $_.Substring(11) })
+}
+function Get-Left { @(Get-ChildItem -LiteralPath $data -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($data.Length + 1) } | Sort-Object) }
+# The program folder, the registration, both shortcuts and the data.
+function Get-Everything {
+    $r = foreach ($k in $un, $reg) { if (Test-Path $k) { $i = Get-Item $k; $i.GetValueNames() | Where-Object { $_ -ne 'UpdateResult' } | Sort-Object | ForEach-Object { "$k|$_|$($i.GetValue($_))" } } else { "$k absent" } }
+    return (@((Get-Digest $inst), ($r -join "`n").GetHashCode(), (Get-Digest $menu), $(if (Test-Path -LiteralPath $link) { (Get-FileHash -LiteralPath $link).Hash } else { 'none' }), (Get-Digest $data)) -join ' ')
+}
+# The button in the box on top, not the one of the same name behind it.
+function Push-BoxButton([string]$text, [int]$seconds = 90) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        foreach ($d in [Ui]::Dialogs($app)) {
+            $k = [Ui]::Children($d)
+            if ($k.Count -gt 5) { continue }
+            foreach ($c in $k) {
+                if ([Ui]::Class($c) -eq 'Button' -and ([Ui]::Text($c) -replace '&', '') -eq $text) { $t = Get-BoxText; Start-Sleep -Milliseconds 200; [Ui]::Click($c, -1, -1); Start-Sleep -Milliseconds 500; return $t }
+            }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    Save-Screen 'timeout'; throw "no box with '$text' in time"
+}
+function Wait-NoWindow { for ($i = 0; $i -lt 120 -and [Ui]::Dialogs($app).Count; $i++) { Start-Sleep -Milliseconds 250 } }
+# Set-Acl opens the key for writing, which the rule itself then forbids.
+function Set-RegistryDeny([bool]$on) {
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($un.Substring(6), [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Security.AccessControl.RegistryRights]'ReadPermissions, ChangePermissions')
+    $acl = $k.GetAccessControl(); $rule = New-Object Security.AccessControl.RegistryAccessRule('Everyone', 'SetValue', 'Deny')
+    if ($on) { $acl.AddAccessRule($rule) } else { [void]$acl.RemoveAccessRule($rule) }
+    $k.SetAccessControl($acl); $k.Close()
 }
 function Remove-AllData { if (Test-Path -LiteralPath $data) { cmd /c rd /s /q "$data" } }
 
@@ -225,6 +263,9 @@ try {
     Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/program files (x86)/steam'
     $steamBefore = Get-SteamState
 
+    # -SecondPartOnly, while working on the later cases. Never a full result.
+    $part = Test-Path 'C:\in\second-part-only.txt'
+    if (-not $part) {
     # ---- 1. the released 1.0.3, used once, then a failed and a clean update
     Check ((Invoke-Setup $old @('/S')) -eq 0) '1  released 1.0.3 installs'
     Start-Process $exe; $p = Wait-Sav
@@ -313,7 +354,10 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory('C:\in\new-portable.zip', 'C:\portable')
     Start-Process (Get-ChildItem 'C:\portable' -Recurse -Filter SteamAccountVault.exe | Select-Object -First 1).FullName
     Check ($null -ne (Wait-Sav)) '6  portable copy running'
-    Add-SeedData @('accounts.db.my own copy', 'my notes.txt', 'my folder\accounts.db')
+    # Names of the user's own that come close to SAV's dated ones.
+    $mine = @('accounts.db.my own copy', 'my notes.txt', 'my folder\accounts.db', 'accounts.db.bak.kept-personal-backup.txt', 'accounts.db.bak.kept-20260101-000000 - Copy',
+              'accounts.db.bak.kept-20260101-000000-copy', 'accounts.db.damaged-20260101-000000.txt', 'accounts.before-rekey-personal-backup.db', 'accounts.before-rekey-20260101-000000.db.txt')
+    Add-SeedData $mine
     $count = @(Get-ChildItem -LiteralPath $data -Recurse -File).Count
     Open-Uninstaller; Push-Button 'Delete my SAV data'
     Push-Button 'Uninstall'; [void](Wait-Control 'OK'); $t = Get-BoxText; Save-Screen 'delete-refused-running'; Push-Button 'OK'
@@ -327,14 +371,17 @@ try {
     Check ((Test-Path -LiteralPath "$data\accounts.db") -and (Test-Path -LiteralPath $exe)) '7  "No" goes back: nothing deleted, nothing uninstalled'
     Push-Button 'Uninstall'; Push-Button 'Yes'
     $t = Complete-Uninstall 'uninstall-deleted-with-own-files'
-    $left = @(Get-ChildItem -LiteralPath $data -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($data.Length + 1) } | Sort-Object)
-    Check (($left -join '|') -eq 'accounts.db.my own copy|my folder\accounts.db|my notes.txt') "7  only the user's own files are left ($($left -join ', '))"
-    Check ($t -like '*still holds files*') '7  the closing message says files are left'
+    $left = Get-Left
+    Check (($left -join '|') -eq (($mine | Sort-Object) -join '|')) "7  only the user's own files are left ($($left -join ', '))"
+    Check ($t -like '*Your SAV data was deleted.*other files*SAV did not create*') '7  the closing message says whose files are left'
     Check (-not (Test-Path -LiteralPath $inst)) '7  program folder removed'
 
     # ---- 8. "Delete" with nothing but SAV's files
     Remove-AllData; [void](Invoke-Setup $new @('/S'))
     Check (Test-Path -LiteralPath $link) '8  a new silent install creates the desktop shortcut'
+    $made = Add-RealFiles
+    foreach ($m in $made) { Write-Log "      left by the shipped code: $m" }
+    Check (($made -contains 'accounts.db.owed') -and @($made -like 'accounts.db.bak.new.kept-*').Count -gt 0 -and @($made -like 'demo.db.bak.new.kept-*').Count -gt 0) "8  the shipped recovery code left its real files ($($made.Count))"
     Add-SeedData @()
     Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'
     $t = Complete-Uninstall 'uninstall-deleted'
@@ -346,8 +393,9 @@ try {
     [IO.File]::WriteAllText('C:\elsewhere\update-state.json', 'not SAV data')
     [IO.File]::WriteAllText("$data\accounts.db", 'stand-in')
     cmd /c mklink /J "$data\updates" 'C:\elsewhere' | Out-Null
-    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; [void](Complete-Uninstall '')
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $script:closing = Complete-Uninstall ''
     Check ((Test-Path 'C:\elsewhere\update-state.json') -and -not (Test-Path -LiteralPath "$data\accounts.db")) '9  "updates" is a link: its target is untouched'
+    Check ($script:closing -like '*NOT all of your SAV data*') '9  and the closing message says that not all of it was deleted'
     Remove-AllData; [void](Invoke-Setup $new @('/S'))
     [IO.File]::WriteAllText('C:\elsewhere\accounts.db', 'not SAV data')
     cmd /c mklink /J "$data" 'C:\elsewhere' | Out-Null
@@ -361,6 +409,21 @@ try {
     Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $t = Complete-Uninstall ''; $h.Dispose()
     Check (@(Get-ChildItem -LiteralPath $data -Recurse -File).Count -eq $count -and $t -like '*NOT deleted*another program*') '10 database in use: no backup deleted, and it says so'
 
+    # ---- 10b. a backup another program holds, then a file Windows protects
+    [void](Invoke-Setup $new @('/S')); Remove-AllData; [void](Add-RealFiles); [IO.File]::WriteAllText("$data\my notes.txt", 'mine')
+    $kept = @(Get-ChildItem -LiteralPath $data -Filter 'accounts.db.bak.new.kept-*')[0].FullName
+    $h = [IO.File]::Open($kept, 'Open', 'Read', 'Read')
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $t = Complete-Uninstall 'uninstall-partial'; $h.Dispose()
+    $left = Get-Left
+    Check (($left -join '|') -eq ((@((Split-Path $kept -Leaf), 'my notes.txt') | Sort-Object) -join '|')) "10 a backup in use: only that and the user's file are left ($($left -join ', '))"
+    Check ($t -like '*NOT all of your SAV data*copy of your account list*' -and $t -cnotlike '*Your SAV data was deleted*') '10 the closing message does not claim that everything was deleted'
+    [void](Invoke-Setup $new @('/S')); Remove-AllData; [void](Add-RealFiles)
+    cmd /c icacls "$data" /deny "*S-1-1-0:(DC)" | Out-Null; cmd /c icacls "$data\accounts.db.owed" /deny "*S-1-1-0:(D)" | Out-Null
+    Open-Uninstaller; Push-Button 'Delete my SAV data'; Push-Button 'Uninstall'; Push-Button 'Yes'; $t = Complete-Uninstall ''
+    cmd /c icacls "$data" /remove:d "*S-1-1-0" | Out-Null; cmd /c icacls "$data\accounts.db.owed" /remove:d "*S-1-1-0" | Out-Null
+    Check (((Get-Left) -join '|') -eq 'accounts.db.owed' -and $t -like '*NOT all of your SAV data*') '10 a file Windows does not allow to be deleted: reported the same way'
+    Remove-AllData
+
     # ---- 11. silent uninstall, and a shortcut of the user's own
     [IO.File]::WriteAllText($link, 'the user made this')
     [void](Invoke-Setup $new @('/S')); $dataBefore = Get-Digest $data
@@ -373,12 +436,108 @@ try {
     $t = Complete-Uninstall ''
     Check ($t -notlike '*kept*' -and $t -notlike '*deleted*') '11 no SAV data: no question, and no claim about data'
 
+    }
+
+    # ---- 13. upgrades by hand that fail or are cancelled: 1.0.3 stays whole
+    Remove-AllData
+    [void](Invoke-Setup $old @('/S')); Start-Process $exe; [void](Wait-Sav); Stop-Sav
+    $before = Get-Everything
+    Start-Process -FilePath $new; Push-Button 'I Agree'; Push-Button 'Next >'; Push-Button 'Cancel'; [void](Push-BoxButton 'Yes'); Wait-NoWindow
+    Check ((Get-Everything) -eq $before) '13 cancelled before installing: nothing changed'
+    foreach ($at in 'cs', 'zh-Hant') {
+        $h = [IO.File]::Open("$inst\$at\WindowsBase.resources.dll", 'Open', 'Read', 'Read')
+        Start-Process -FilePath $new; Push-Button 'I Agree'; Push-Button 'Next >'; Push-Button 'Install'
+        [void](Push-BoxButton 'Cancel'); Start-Sleep -Seconds 1
+        if ($at -eq 'cs') { Save-Screen 'upgrade-cancelled' }
+        $mixed = (Get-Digest $inst)
+        Push-Button 'Cancel'; $t = Push-BoxButton 'OK'; $h.Dispose(); Wait-NoWindow
+        Check ($mixed -ne $before.Split(' ')[0]) "13 $at in use, Cancel pressed: new files had been written"
+        Check ($t -like '*was not upgraded*back in place*') "13 $at in use: the setup says the old version is back"
+        Check ((Get-Everything) -eq $before) "13 $at in use: files, registration, shortcuts and data are as before"
+        Check ($null -eq (Get-Process SteamAccountVault -ErrorAction SilentlyContinue)) "13 $at in use: SAV was not started"
+    }
+    Start-Process $exe; $p = Wait-Sav
+    Check ($null -ne $p -and $p.MainModule.FileVersionInfo.FileVersion -like '1.0.3*') '13 the old version still starts'
+    Stop-Sav; $before = Get-Everything
+    # No copy of the old version can be made (one file cannot be read).
+    cmd /c icacls "$inst\SAV.Core.dll" /deny "*S-1-1-0:(RD)" | Out-Null
+    $code = Invoke-Setup $new @('/S')
+    cmd /c icacls "$inst\SAV.Core.dll" /remove:d "*S-1-1-0" | Out-Null
+    Check ($code -eq 4 -and (Get-Everything) -eq $before) "13 no copy of the old version can be made: refused, nothing changed (exit $code, 4 expected)"
+    # The registration cannot be written: the files are already in by then.
+    Set-RegistryDeny $true
+    $code = Invoke-Setup $new @('/S')
+    Set-RegistryDeny $false
+    Check ($code -eq 5 -and (Get-Everything) -eq $before) "13 registration refused by Windows: everything is as before (exit $code, 5 expected)"
+    Check ((Invoke-Setup $new @('/S')) -eq 0 -and (Get-ItemProperty $un).DisplayVersion -eq '1.0.4') '13 with nothing in the way the same upgrade works'
+    Uninstall-Silently; Remove-AllData
+
+    # ---- 14. a first install that fails leaves nothing
+    New-Item -ItemType Directory -Force $inst | Out-Null
+    cmd /c icacls "$inst" /deny "*S-1-1-0:(AD)" | Out-Null
+    $code = Invoke-Setup $new @('/S')
+    cmd /c icacls "$inst" /remove:d "*S-1-1-0" | Out-Null
+    Check ($code -eq 5 -and @(Get-ChildItem -LiteralPath $inst -Recurse -Force).Count -eq 0) "14 a first install that fails removes what it wrote (exit $code, 5 expected)"
+    Check (-not (Test-Path $un) -and -not (Test-Path $reg) -and -not (Test-Path -LiteralPath $menu) -and -not (Test-Path -LiteralPath $link)) '14 and registers nothing'
+    Check ((Invoke-Setup $new @('/S')) -eq 0) '14 a second try in the same folder works'
+
+    # ---- 15. links inside the program folder: nothing is written or deleted
+    $far = 'C:\far'; New-Item -ItemType Directory -Force $far | Out-Null
+    [IO.File]::WriteAllText("$far\WindowsBase.resources.dll", 'not SAV''s'); [IO.File]::WriteAllText("$far\other.txt", 'not SAV''s'); $farBefore = Get-Digest $far
+    Move-Item -LiteralPath "$inst\cs" 'C:\cs-away'; cmd /c mklink /J "$inst\cs" $far | Out-Null
+    $before = Get-Digest $inst
+    $code = Invoke-Setup $new @('/S'); Check ($code -eq 2 -and (Get-Digest $far) -eq $farBefore -and (Get-Digest $inst) -eq $before) "15 a language folder is a link: the upgrade refuses, nothing changed (exit $code, 2 expected)"
+    $code = Invoke-Setup $new @('/S', '/UPDATE'); $p = Wait-Sav; Stop-Sav
+    Check ($code -eq 2 -and $null -ne $p -and (Get-Digest $far) -eq $farBefore -and (Get-Digest $inst) -eq $before) "15 so does an update, and SAV is started again (exit $code)"
+    [void](Invoke-Setup "$inst\Uninstall.exe" @('/S')); Start-Sleep -Seconds 4
+    Check ((Test-Path -LiteralPath $exe) -and (Test-Path $un) -and (Get-Digest $far) -eq $farBefore) '15 so does a silent uninstall'
+    Start-Process -FilePath "$inst\Uninstall.exe"; Push-Button 'Next >'; Push-Button 'Uninstall'; [void](Wait-Control 'OK'); $t = Get-BoxText; Save-Screen 'uninstall-refused-link'; Push-Button 'OK'; Push-Button 'Close'; Wait-NoWindow
+    Check ($t -like '*NOT removed*link*\cs*' -and (Test-Path -LiteralPath $exe)) '15 with pages, the uninstaller names the link'
+    cmd /c rd "$inst\cs"; Move-Item -LiteralPath 'C:\cs-away' "$inst\cs"
+    [IO.File]::WriteAllText("$far\target.dll", 'not SAV''s'); $farBefore = Get-Digest $far
+    # A program file; one only an older version had; and the program itself, as a
+    # link to nothing, which opening it to see whether SAV runs would create.
+    foreach ($l in @('SAV.Core.dll', 'target.dll'), @('mscordaccore_amd64_amd64_10.0.1526.53008.dll', 'target.dll'), @('SteamAccountVault.exe', 'nothing.exe')) {
+        $f = "$inst\$($l[0])"; $had = Test-Path -LiteralPath $f
+        if ($had) { Move-Item -LiteralPath $f 'C:\file-away' }
+        cmd /c mklink "$f" "$far\$($l[1])" | Out-Null
+        Check ([bool]((Get-Item -LiteralPath $f -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) "15 ($($l[0]) is now a link)"
+        $code = Invoke-Setup $new @('/S'); Check ($code -eq 2 -and (Get-Digest $far) -eq $farBefore) "15 $($l[0]) is a link: setup refuses, its target untouched (exit $code)"
+        [void](Invoke-Setup "$inst\Uninstall.exe" @('/S')); Start-Sleep -Seconds 4
+        Check ((Test-Path -LiteralPath "$inst\SAV.Steam.dll") -and (Test-Path $un) -and (Get-Digest $far) -eq $farBefore) "15 $($l[0]) is a link: so does a silent uninstall"
+        cmd /c del "$f"
+        if ($had) { Move-Item -LiteralPath 'C:\file-away' $f }
+    }
+    # A link of the user's own, under a name SAV does not use, is not its business.
+    cmd /c mklink /J "$inst\my link" $far | Out-Null
+    $h = [IO.File]::Open("$inst\zh-Hant\WindowsBase.resources.dll", 'Open', 'Read', 'Read'); $code = Invoke-Setup $new @('/S'); $h.Dispose()
+    Check ($code -eq 5 -and (Get-Digest $far) -eq $farBefore) "15 the user's own link: a failed upgrade does not follow it (exit $code)"
+    $code = Invoke-Setup $new @('/S'); Check ($code -eq 0 -and (Get-Digest $far) -eq $farBefore) '15 nor does one that works'
+    [void](Invoke-Setup "$inst\Uninstall.exe" @('/S')); for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath $exe); $i++) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Seconds 1
+    Check ((@(Get-ChildItem -LiteralPath $inst -Force | ForEach-Object Name) -join '|') -eq 'my link' -and (Get-Digest $far) -eq $farBefore) '15 nor does the uninstall, which leaves only that link'
+    cmd /c rd "$inst\my link"; cmd /c rd "$inst"
+
+    # ---- 16. the program folder itself: a link, unreadable, or below a link
+    cmd /c mklink /J "$inst" $far | Out-Null
+    $code = Invoke-Setup $new @('/S'); Check ($code -eq 2 -and (Get-Digest $far) -eq $farBefore) "16 the program folder is a link: refused (exit $code)"
+    cmd /c rd "$inst"
+    New-Item -ItemType Directory $inst | Out-Null; [IO.File]::WriteAllText("$inst\mine.txt", 'mine')
+    cmd /c icacls "$inst" /deny "*S-1-1-0:(RD)" | Out-Null
+    $code = Invoke-Setup $new @('/S')
+    cmd /c icacls "$inst" /remove:d "*S-1-1-0" | Out-Null
+    Check ($code -eq 2 -and (@(Get-ChildItem -LiteralPath $inst -Recurse -Force | ForEach-Object Name) -join '|') -eq 'mine.txt') "16 a folder that will not be listed is not taken for an empty one (exit $code)"
+    cmd /c rd /s /q "$inst"
+    $parent = Split-Path $inst; Move-Item -LiteralPath $parent 'C:\programs-moved'; cmd /c mklink /J "$parent" 'C:\programs-moved' | Out-Null
+    Check ((Invoke-Setup $new @('/S')) -eq 0 -and (Test-Path -LiteralPath $exe)) '16 a linked folder above it is a normal setup: installs'
+    Uninstall-Silently
+    Check (-not (Test-Path -LiteralPath $inst)) '16 and uninstalls'
+
     Check ((Get-SteamState) -eq $steamBefore) '12 the decoy Steam folder and Steam settings are unchanged'
 }
 catch { $script:failed++; Write-Log "ABORTED  $($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Screen 'aborted' }
 finally {
     Write-Log "$($script:passed) passed, $($script:failed) failed"
-    [IO.File]::WriteAllText('C:\out\done.txt', $(if ($script:failed) { 'FAILED' } else { 'ALL PASS' }))
+    [IO.File]::WriteAllText('C:\out\done.txt', $(if ($script:failed) { 'FAILED' } elseif ($part) { 'SECOND PART PASSES, NOT A FULL RUN' } else { 'ALL PASS' }))
     Start-Sleep -Seconds 2
     shutdown.exe /s /t 0
 }

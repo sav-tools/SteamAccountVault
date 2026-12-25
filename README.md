@@ -80,7 +80,7 @@ switch as **Unverified** rather than claiming success.
 
 ## Requirements
 
-- Windows 11 (built and tested on 10.0.26300); Windows 10 likely works but is untested.
+- Windows 11 (built and tested on 10.0.26300). Not tested on Windows 10.
 - The official Steam client.
 - Each account signed in through Steam at least once, with "Remember my password" ticked.
 

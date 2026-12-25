@@ -110,30 +110,42 @@ public sealed class UserPreferences
     {
         var path = PathFor(databasePath);
         var temporary = path + ".tmp";
+        var created = false;
 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // Created, never opened: a link left under this name is removed
-            // rather than written through, as the updater does.
+            // A link or a leftover under this name is removed, and the file is
+            // then created or not written at all: something that took the name
+            // in between is never opened. As the updater does.
             File.Delete(temporary);
-            File.WriteAllText(
-                temporary,
+            using (var file = CreateNew(temporary))
+            {
+                created = true;
                 JsonSerializer.Serialize(
-                    Sanitised(), new JsonSerializerOptions { WriteIndented = true }));
+                    file, Sanitised(), new JsonSerializerOptions { WriteIndented = true });
+                // The contents before the name, or a power cut could leave the
+                // real name on an empty file.
+                file.Flush(flushToDisk: true);
+            }
             File.Move(temporary, path, overwrite: true);
             return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
             // Leave nothing half-finished behind on the way out.
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
+            // Only what this call made: a name somebody else took is not SAV's.
+            try { if (created) File.Delete(temporary); }
             catch (Exception inner)
                 when (inner is IOException or UnauthorizedAccessException) { }
 
             return false;
         }
     }
+
+    /// <summary>Fails when the name exists, whatever it is.</summary>
+    internal static FileStream CreateNew(string path) =>
+        new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
     /// <summary>
     /// Replaces anything unrecognised with the default. A hand-edited or

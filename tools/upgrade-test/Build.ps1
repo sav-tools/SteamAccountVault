@@ -48,11 +48,22 @@ function Write-List([string]$payload, [string]$file, [string]$fileLine, [string]
     foreach ($d in (Get-ChildItem -LiteralPath $full -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending)) { $m += ($dirLine -f $d.FullName.Substring($full.Length + 1)) }
     [IO.File]::WriteAllLines($file, $m, (New-Object Text.UTF8Encoding $false))
 }
-function New-Setup([string]$version, [string]$payload, [string]$scriptDir, [string]$name) {
+# Compressing one installer takes most of a minute, so they are all started
+# first and checked together at the end.
+$script:setups = @()
+function Start-Setup([string]$version, [string]$payload, [string]$scriptDir, [string]$name) {
     $out = Join-Path $W $name
-    & $makensis "/DVERSION=$version" "/DSOURCE=$payload" "/DOUTFILE=$out" "/DSHORTNAME=$short" "/DAPPNAME=$appName" (Join-Path $scriptDir 'SAV_Setup.nsi') | Out-Null
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "$name build failed" }
-    '{0}: {1:N0} bytes, payload {2} files' -f $name, (Get-Item $out).Length, @(Get-ChildItem $payload -Recurse -File).Count
+    $p = Start-Process -FilePath $makensis -NoNewWindow -PassThru -RedirectStandardOutput "$out.log" -ArgumentList `
+        '-V2', "-DVERSION=$version", "`"-DSOURCE=$payload`"", "`"-DOUTFILE=$out`"", "-DSHORTNAME=$short", "`"-DAPPNAME=$appName`"", "`"$(Join-Path $scriptDir 'SAV_Setup.nsi')`""
+    [void]$p.Handle   # or ExitCode is empty afterwards
+    $script:setups += @{ Name = $name; Out = $out; Payload = $payload; Process = $p }
+}
+function Wait-Setups {
+    foreach ($s in $script:setups) {
+        $s.Process.WaitForExit()
+        if ($s.Process.ExitCode -ne 0 -or -not (Test-Path $s.Out)) { throw "$($s.Name) build failed: $(Get-Content "$($s.Out).log" -Raw)" }
+        '{0}: {1:N0} bytes, payload {2} files' -f $s.Name, (Get-Item $s.Out).Length, @(Get-ChildItem $s.Payload -Recurse -File).Count
+    }
 }
 
 $pOld = Join-Path $W 'p-old'; [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $OldZip).Path, $pOld)
@@ -67,14 +78,15 @@ $del = 'Delete "$INSTDIR\{0}"'; $rmd = 'RMDir "$INSTDIR\{0}"'
 $prf = '!insertmacro PruneIfNew "{0}"'; $prd = '!insertmacro PruneDirIfNew "{0}"'
 Write-List $pOld (Join-Path $sOld 'uninstall-files.nsh') $del $rmd
 Write-List $pOld (Join-Path $sOld 'rollback-prune.nsh') $prf $prd
-Write-List $pNew (Join-Path $sNew 'uninstall-files.nsh') $del $rmd
-Copy-Item (Join-Path $repo 'installer\rollback-prune.nsh') $sNew
-$rcList = Get-Content (Join-Path $repo 'installer\uninstall-files.nsh') | Where-Object { $_ -notmatch '^;' } | Sort-Object
-$myList = Get-Content (Join-Path $sNew 'uninstall-files.nsh') | Where-Object { $_ -notmatch '^;' } | Sort-Object
-if (Compare-Object $rcList $myList) { throw 'the candidate uninstall list does not match the candidate payload' }
+& (Join-Path $repo 'tools\Write-ProgramLists.ps1') -Payload $pNew -Installer $sNew
+foreach ($l in 'program-files.nsh', 'program-dirs.nsh') {
+    $rcList = Get-Content (Join-Path $repo "installer\$l") | Where-Object { $_ -notmatch '^;' } | Sort-Object
+    $myList = Get-Content (Join-Path $sNew $l) | Where-Object { $_ -notmatch '^;' } | Sort-Object
+    if (Compare-Object $rcList $myList) { throw "the candidate's $l does not match the candidate payload" }
+}
 
-New-Setup $OldVersion $pOld $sOld 'Setup-old.exe'
-New-Setup $NewVersion $pNew $sNew 'Setup-new.exe'
+Start-Setup $OldVersion $pOld $sOld 'Setup-old.exe'
+Start-Setup $NewVersion $pNew $sNew 'Setup-new.exe'
 
 # The stand-in program: a silent NSIS file that starts and ends.
 foreach ($k in 'old', 'new') {
@@ -86,8 +98,9 @@ foreach ($k in 'old', 'new') {
     Copy-Item -LiteralPath (Join-Path $W "p-$k") -Destination $p -Recurse
     Copy-Item -LiteralPath $exe -Destination (Join-Path $p 'SteamAccountVault.exe') -Force
 }
-New-Setup $OldVersion (Join-Path $W 'p-old-u') $sOld 'Setup-old-u.exe'
-New-Setup $NewVersion (Join-Path $W 'p-new-u') $sNew 'Setup-new-u.exe'
+Start-Setup $OldVersion (Join-Path $W 'p-old-u') $sOld 'Setup-old-u.exe'
+Start-Setup $NewVersion (Join-Path $W 'p-new-u') $sNew 'Setup-new-u.exe'
+Wait-Setups
 
 $o = Get-ChildItem $pOld -Recurse -File | ForEach-Object { $_.FullName.Substring($pOld.Length + 1) }
 $n = Get-ChildItem $pNew -Recurse -File | ForEach-Object { $_.FullName.Substring($pNew.Length + 1) }

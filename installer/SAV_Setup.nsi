@@ -102,6 +102,85 @@ VIAddVersionKey "CompanyName"     "${PUBLISHER}"
 VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
 
 ; ---------------------------------------------------------------------------
+; Looking before touching. Every path the installer or uninstaller is about to
+; write or delete inside the program folder is looked at first. Through a link
+; the same operation would land on somebody else's file, and a path Windows
+; will not describe is treated the same way: nothing is changed at all.
+;
+; Only the program folder itself and what is inside it. A linked folder ABOVE it
+; (a profile moved to another drive, say) is a normal setup, and the ownership
+; mark inside still shows whose folder it is.
+; ---------------------------------------------------------------------------
+Var BadPath
+Var BadWhy
+
+!macro PathTools UN
+; $R1: a full path. $R2 becomes none, file, dir, link or unknown. Uses $0, $1.
+Function ${UN}LookAt
+  System::Call 'kernel32::GetFileAttributesW(w R1) i .r0 ?e'
+  Pop $1
+  ${If} $0 = -1
+    ; Only "file not found" and "path not found" mean that nothing is there.
+    ${If} $1 = 2
+    ${OrIf} $1 = 3
+      StrCpy $R2 "none"
+    ${Else}
+      StrCpy $R2 "unknown"
+    ${EndIf}
+    Return
+  ${EndIf}
+  IntOp $1 $0 & 0x400
+  ${If} $1 <> 0
+    StrCpy $R2 "link"
+    Return
+  ${EndIf}
+  IntOp $1 $0 & 0x10
+  ${If} $1 <> 0
+    StrCpy $R2 "dir"
+  ${Else}
+    StrCpy $R2 "file"
+  ${EndIf}
+FunctionEnd
+
+; Keeps the first path in $BadPath that must not be written or deleted through.
+Function ${UN}GuardOne
+  StrCmp $BadPath "" 0 guard_done
+  Call ${UN}LookAt
+  ${If} $R2 == "link"
+    StrCpy $BadPath $R1
+    StrCpy $BadWhy "This is a link to another place"
+  ${ElseIf} $R2 == "unknown"
+    StrCpy $BadPath $R1
+    StrCpy $BadWhy "Windows does not let ${APPNAME} check this"
+  ${EndIf}
+  guard_done:
+FunctionEnd
+
+Function ${UN}CheckProgramPaths
+  StrCpy $BadPath ""
+  StrCpy $R1 $INSTDIR
+  Call ${UN}GuardOne
+  !define EACHFILE "GuardPath '${UN}'"
+  !define EACHDIR  "GuardPath '${UN}'"
+  !include "program-dirs.nsh"
+  !include "program-files.nsh"
+  !include "obsolete-files.nsh"
+  !insertmacro ${EACHFILE} "${OWNERMARK}"
+  !insertmacro ${EACHFILE} "Uninstall.exe"
+  !undef EACHFILE
+  !undef EACHDIR
+FunctionEnd
+!macroend
+
+!macro GuardPath UN REL
+  StrCpy $R1 "$INSTDIR\${REL}"
+  Call ${UN}GuardOne
+!macroend
+
+!insertmacro PathTools ""
+!insertmacro PathTools "un."
+
+; ---------------------------------------------------------------------------
 ; Refuse to run alongside a live copy: overwriting a running executable fails
 ; halfway and leaves a broken install.
 ;
@@ -110,8 +189,12 @@ VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
 ; That tests exactly the thing that would break, rather than enumerating
 ; process names.
 ; ---------------------------------------------------------------------------
-!macro CheckNotRunningBody
-  IfFileExists "$INSTDIR\${EXENAME}" 0 notrunning_done
+!macro CheckNotRunningBody UN
+  ; Not through a link: opening for append can even create what it points at.
+  ; The path check that follows refuses it.
+  StrCpy $R1 "$INSTDIR\${EXENAME}"
+  Call ${UN}LookAt
+  StrCmp $R2 "file" 0 notrunning_done
     ClearErrors
     FileOpen $0 "$INSTDIR\${EXENAME}" a
     IfErrors notrunning_busy
@@ -132,12 +215,10 @@ VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
 ; ---------------------------------------------------------------------------
 ; Refuse any directory where a later uninstall would destroy the user's files.
 ;
-; The uninstall section deletes by PATTERN inside $INSTDIR ("*.dll", "*.json",
-; "*.md", and RMDir /r over fourteen named subfolders). That is only safe while
-; $INSTDIR is a directory this installer owns. Pointed at Documents it would
-; take the user's own .json and .md files, plus any folder of theirs that
-; happens to be named "ru" or "it". So the choice is constrained where it is
-; made, and verified again at uninstall time via ${OWNERMARK}.
+; The uninstall section deletes about 420 named files inside $INSTDIR. That is
+; only safe while $INSTDIR is a directory this installer owns. So the choice is
+; constrained where it is made, and verified again at uninstall time via
+; ${OWNERMARK}.
 ;
 ; The check sets $R9 to a reason, or to "" when the directory is acceptable,
 ; and decides nothing itself. The GUI path turns a reason into a message; the
@@ -165,10 +246,26 @@ VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
   StrLen $0 $INSTDIR
   IntCmp $0 3 vid_bad vid_bad 0
 
+  StrCpy $R1 $INSTDIR
+  Call LookAt
+  StrCmp $R2 "none" vid_ok
+  StrCpy $R9 "That folder is a link to another place."
+  StrCmp $R2 "link" vid_bad
+  StrCpy $R9 "Windows does not let ${APPNAME} look at that folder."
+  StrCmp $R2 "unknown" vid_bad
+  StrCpy $R9 "That is a file, not a folder."
+  StrCmp $R2 "file" vid_bad
+  ; A folder that will not be listed must not pass for an empty one.
+  StrCpy $R9 "Windows does not let ${APPNAME} look into that folder."
+  ClearErrors
+  FindFirst $1 $2 "$INSTDIR\*.*"
+  IfErrors vid_bad
+  FindClose $1
+
   ; An existing directory is accepted only when it is already one of ours.
   ; Otherwise the install would scatter ~400 files in among whatever is there,
-  ; and the uninstall would later delete by pattern among them.
-  StrCpy $R9 "That folder already contains other files, and ${APPNAME} would have to delete by pattern inside it when uninstalling."
+  ; and the uninstall would later delete among them.
+  StrCpy $R9 "That folder already contains other files. ${APPNAME} needs a folder of its own."
   IfFileExists "$INSTDIR\*.*" 0 vid_ok
     IfFileExists "$INSTDIR\${OWNERMARK}" vid_ok 0
     IfFileExists "$INSTDIR\${EXENAME}"   vid_ok 0
@@ -202,14 +299,21 @@ VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 sav-tools, MIT licence"
 ;     ownership marker in $INSTDIR it stops with error level 3, so an update
 ;     can never create a new installation (a portable copy is never turned
 ;     into an installed one).
-;   * Copies the current program files aside before writing, and puts them
-;     back if the install fails (.onInstFailed), error level 5.
+;   * Puts the previous program files back if the install fails, like every
+;     upgrade (below), and records which of the two happened for SAV to read.
 ;   * Starts SAV again afterwards, success or not, so the next SAV can judge
 ;     the result by the version that actually runs.
 ; The user's data folder is never part of any of this.
 ; ---------------------------------------------------------------------------
 Var UpdateMode
+; 0: nothing written yet. 1: writing. 2: files and registration are complete.
 Var FilesTouched
+; 1: a SAV was in $INSTDIR before this setup wrote anything.
+Var HadInstall
+Var FolderWasThere
+Var SaveFailed
+; Files and registry values that a failed setup could not put back.
+Var RestoreLeft
 ; 1: leave the desktop exactly as it is (an update, or a silent upgrade).
 Var DesktopLeave
 ; Uninstaller only. 1 after the user chose to delete SAV's data AND confirmed.
@@ -234,20 +338,191 @@ Var RadioDelete
     Exec '"$INSTDIR\${EXENAME}"'
 !macroend
 
-; Used by the generated rollback-prune.nsh: delete a file (or an emptied
-; folder) of this version only when the previous version had no such path.
-!macro PruneIfNew REL
-  IfFileExists "$PLUGINSDIR\rollback\${REL}" +2 0
-    Delete "$INSTDIR\${REL}"
+; ---------------------------------------------------------------------------
+; Rollback, for EVERY setup: an update from inside SAV, an upgrade by hand, a
+; silent one, and a first install.
+;
+; Before the first byte is written, each path this setup will write or delete is
+; copied aside if it exists. If anything then fails, or the user cancels, each
+; is copied back, and each that was not there before is deleted. Path by path,
+; and only those paths: other files in the folder are the user's.
+; The registration is written after all files, and put back the same way. The
+; shortcuts come last, when nothing can fail any more.
+; ---------------------------------------------------------------------------
+!macro SaveDir REL
+  StrCpy $R1 "$INSTDIR\${REL}"
+  Call LookAt
+  StrCmp $R2 "dir" 0 +2
+    CreateDirectory "$PLUGINSDIR\rollback\${REL}"
 !macroend
-!macro PruneDirIfNew REL
+!macro SaveFile REL
+  StrCpy $R3 "${REL}"
+  Call SaveOne
+!macroend
+!macro RestoreFile REL
+  StrCpy $R3 "${REL}"
+  Call RestoreOne
+!macroend
+!macro RestoreDir REL
   IfFileExists "$PLUGINSDIR\rollback\${REL}\*.*" +2 0
     RMDir "$INSTDIR\${REL}"
 !macroend
+!macro DropFile REL
+  Delete "$INSTDIR\${REL}"
+!macroend
+!macro DropDir REL
+  RMDir "$INSTDIR\${REL}"
+!macroend
+
+Function SaveOne
+  StrCpy $R1 "$INSTDIR\$R3"
+  Call LookAt
+  StrCmp $R2 "none" save_done
+  ; A folder where a file belongs: nothing to keep. Writing that file fails
+  ; later, and the folder stays.
+  StrCmp $R2 "dir" save_done
+  StrCpy $0 0
+  StrCmp $R2 "file" 0 save_bad
+  System::Call 'kernel32::CopyFileW(w R1, w "$PLUGINSDIR\rollback\$R3", i 0) i .r0'
+  save_bad:
+  ${If} $0 = 0
+    StrCpy $SaveFailed 1
+  ${EndIf}
+  save_done:
+FunctionEnd
+
+Function RestoreOne
+  StrCpy $R1 "$INSTDIR\$R3"
+  ${IfNot} ${FileExists} "$PLUGINSDIR\rollback\$R3"
+    ; Not there before this setup, so it is this setup's.
+    Call LookAt
+    StrCmp $R2 "none" restore_done
+    StrCmp $R2 "dir" restore_done
+    ClearErrors
+    Delete $R1
+    IfErrors restore_bad restore_done
+  ${EndIf}
+  System::Call 'kernel32::CopyFileW(w "$PLUGINSDIR\rollback\$R3", w R1, i 0) i .r0'
+  ${If} $0 <> 0
+    Goto restore_done
+  ${EndIf}
+  ; Usually the very file whose lock made the setup fail, and so never written.
+  ; Same length and same write time as the copy: it is the previous file.
+  System::Call 'kernel32::GetFileAttributesExW(w "$PLUGINSDIR\rollback\$R3", i 0, @ r2) i .r0'
+  System::Call '*$2(i, l, l, l .r3, i .r4, i .r5)'
+  System::Call 'kernel32::GetFileAttributesExW(w R1, i 0, @ r2) i .r1'
+  System::Call '*$2(i, l, l, l .r6, i .r7, i .r8)'
+  StrCmp $0 0 restore_bad
+  StrCmp $1 0 restore_bad
+  StrCmp "$3|$4|$5" "$6|$7|$8" restore_done
+  restore_bad:
+  IntOp $RestoreLeft $RestoreLeft + 1
+  restore_done:
+FunctionEnd
+
+; The registration: every value this setup writes, except the shortcut choice.
+!macro EachRegValue DO
+  !insertmacro ${DO} Str   A_InstallDir      "${UPDATEKEY}" "InstallDir"
+  !insertmacro ${DO} Str   A_Version         "${UPDATEKEY}" "Version"
+  !insertmacro ${DO} Str   U_DisplayName     "${REGKEY}" "DisplayName"
+  !insertmacro ${DO} Str   U_DisplayVersion  "${REGKEY}" "DisplayVersion"
+  !insertmacro ${DO} Str   U_Publisher       "${REGKEY}" "Publisher"
+  !insertmacro ${DO} Str   U_DisplayIcon     "${REGKEY}" "DisplayIcon"
+  !insertmacro ${DO} Str   U_Location        "${REGKEY}" "InstallLocation"
+  !insertmacro ${DO} Str   U_Uninstall       "${REGKEY}" "UninstallString"
+  !insertmacro ${DO} Str   U_Quiet           "${REGKEY}" "QuietUninstallString"
+  !insertmacro ${DO} DWORD U_NoModify        "${REGKEY}" "NoModify"
+  !insertmacro ${DO} DWORD U_NoRepair        "${REGKEY}" "NoRepair"
+  !insertmacro ${DO} DWORD U_Size            "${REGKEY}" "EstimatedSize"
+!macroend
+!macro RegDeclare KIND VAR KEY NAME
+  Var Old${VAR}
+  Var Had${VAR}
+!macroend
+!macro RegSave KIND VAR KEY NAME
+  ClearErrors
+  ReadReg${KIND} $Old${VAR} HKCU "${KEY}" "${NAME}"
+  StrCpy $Had${VAR} 1
+  IfErrors 0 +2
+    StrCpy $Had${VAR} 0
+!macroend
+!macro RegRestore KIND VAR KEY NAME
+  ClearErrors
+  ReadReg${KIND} $0 HKCU "${KEY}" "${NAME}"
+  StrCpy $1 1
+  IfErrors 0 +2
+    StrCpy $1 0
+  ${If} "$Had${VAR}|$Old${VAR}" != "$1|$0"
+    ClearErrors
+    ${If} $Had${VAR} = 1
+      WriteReg${KIND} HKCU "${KEY}" "${NAME}" $Old${VAR}
+    ${Else}
+      DeleteRegValue HKCU "${KEY}" "${NAME}"
+    ${EndIf}
+    ${If} ${Errors}
+      IntOp $RestoreLeft $RestoreLeft + 1
+    ${EndIf}
+  ${EndIf}
+!macroend
+!insertmacro EachRegValue RegDeclare
+
+Function KeepPrevious
+  StrCpy $SaveFailed 0
+  InitPluginsDir
+  ClearErrors
+  CreateDirectory "$PLUGINSDIR\rollback"
+  !define EACHDIR  SaveDir
+  !include "program-dirs.nsh"
+  !undef EACHDIR
+  IfErrors 0 +2
+    StrCpy $SaveFailed 1
+  !define EACHFILE SaveFile
+  !include "program-files.nsh"
+  !include "obsolete-files.nsh"
+  !insertmacro ${EACHFILE} "${OWNERMARK}"
+  !insertmacro ${EACHFILE} "Uninstall.exe"
+  !undef EACHFILE
+  !insertmacro EachRegValue RegSave
+FunctionEnd
+
+Function PutBackPrevious
+  ; Step out of the program folder: as this process's current directory it
+  ; could not be removed, and the restore must not depend on it.
+  SetOutPath "$TEMP"
+  StrCpy $R4 0
+  ; Usually something held a program file open (an antivirus scan, say), and
+  ; often it lets go a moment later. So try a few times before giving up.
+  putback_try:
+    StrCpy $RestoreLeft 0
+    !define EACHFILE RestoreFile
+    !include "program-files.nsh"
+    !include "obsolete-files.nsh"
+    !insertmacro ${EACHFILE} "${OWNERMARK}"
+    !insertmacro ${EACHFILE} "Uninstall.exe"
+    !undef EACHFILE
+    !insertmacro EachRegValue RegRestore
+    StrCmp $RestoreLeft 0 putback_dirs
+    IntOp $R4 $R4 + 1
+    IntCmp $R4 5 putback_dirs
+    Sleep 1000
+    Goto putback_try
+  putback_dirs:
+  !define EACHDIR RestoreDir
+  !include "program-dirs.nsh"
+  !undef EACHDIR
+  ${If} $HadInstall = 0
+    DeleteRegKey /ifempty HKCU "${REGKEY}"
+    DeleteRegKey /ifempty HKCU "${UPDATEKEY}"
+    ${If} $FolderWasThere = 0
+      RMDir "$INSTDIR"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 Function .onInit
   StrCpy $UpdateMode 0
   StrCpy $FilesTouched 0
+  StrCpy $HadInstall 0
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/UPDATE" $R1
@@ -263,6 +538,9 @@ Function .onInit
     StrCmp $R3 $INSTDIR 0 init_not_installed
     ; Wait for SAV to close. Generous: closing can include a database write
     ; that may wait on its own timeout.
+    StrCpy $R1 "$INSTDIR\${EXENAME}"
+    Call LookAt
+    StrCmp $R2 "file" 0 init_check
     StrCpy $R2 0
     init_wait:
       IfFileExists "$INSTDIR\${EXENAME}" 0 init_check
@@ -289,51 +567,43 @@ Function .onInit
     !insertmacro RelaunchSav
     Abort
   init_check:
-  !insertmacro CheckNotRunningBody
+  !insertmacro CheckNotRunningBody ""
   Call InitDesktopChoice
 FunctionEnd
 
-; Runs after ANY abort in the install section. Only if program files were
-; actually being written does it put the previous ones back; an abort before
-; that (folder refused, rollback copy failed) keeps its own exit code and has
-; nothing to restore. In update mode SAV is started again either way.
+; Runs after ANY abort in the install section; with pages on screen, when the
+; user closes the window that says the setup did not finish. Only if files were
+; being written is there anything to put back; an abort before that (folder
+; refused, no rollback copy) keeps its own exit code. In update mode SAV is
+; started again either way.
 Function .onInstFailed
-  StrCmp $UpdateMode 1 0 failed_done
-    StrCmp $FilesTouched 1 0 failed_restart
-      ; Usually the write failed because something held a program file open
-      ; (an antivirus scan, say). That file was never changed, but while it
-      ; is still held the copy back reports an error for it, so try a few
-      ; times before recording that the restore failed.
-      StrCpy $R5 "restored"
-      StrCpy $R4 0
-      ; Step out of the folder the failed File was writing to. While it is this
-      ; process's current directory, the copy back fails for that whole folder,
-      ; on every try, even after the lock that caused the failure is gone.
-      SetOutPath "$INSTDIR"
-      failed_restore_try:
-      ClearErrors
-      CopyFiles /SILENT "$PLUGINSDIR\rollback\*.*" "$INSTDIR"
-      IfErrors 0 failed_prune
-        IntOp $R4 $R4 + 1
-        IntCmp $R4 5 failed_restore_bad
-        Sleep 1000
-        Goto failed_restore_try
-      failed_restore_bad:
-        StrCpy $R5 "restore-failed"
-      failed_prune:
-      ; Files of the new version that the previous one did not have are not
-      ; covered by the copy back; remove them so the folder holds only the
-      ; previous version. Done even after a failed copy back: it only ever
-      ; deletes what the previous version never had.
-      ClearErrors
-      !include "rollback-prune.nsh"
-      IfErrors 0 +2
-        StrCpy $R5 "restore-failed"
-      WriteRegStr HKCU "${UPDATEKEY}" "UpdateResult" $R5
-      SetErrorLevel 5
-    failed_restart:
+  ${If} $FilesTouched = 1
+    Call PutBackPrevious
+    SetErrorLevel 5
+    ${If} $UpdateMode = 1
+      ${If} $RestoreLeft = 0
+        WriteRegStr HKCU "${UPDATEKEY}" "UpdateResult" "restored"
+      ${Else}
+        WriteRegStr HKCU "${UPDATEKEY}" "UpdateResult" "restore-failed"
+      ${EndIf}
+    ${EndIf}
+    ${If} $HadInstall = 1
+      ${If} $RestoreLeft = 0
+        StrCpy $R6 "${APPNAME} was not upgraded. The version you had before is back in place.$\n$\nYour SAV data was not changed."
+      ${Else}
+        StrCpy $R6 "${APPNAME} was not upgraded, and $RestoreLeft item(s) of the version you had before could not be put back. It may not start.$\n$\nRun this setup again to repair it. Your SAV data was not changed."
+      ${EndIf}
+    ${ElseIf} $RestoreLeft = 0
+      StrCpy $R6 "${APPNAME} was not installed. Nothing was left behind."
+    ${Else}
+      StrCpy $R6 "${APPNAME} was not installed, and $RestoreLeft file(s) could not be removed again from:$\n$INSTDIR"
+    ${EndIf}
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$R6"
+  ${EndIf}
+  ${If} $UpdateMode = 1
     !insertmacro RelaunchSav
-  failed_done:
+  ${EndIf}
 FunctionEnd
 
 ; Runs when the user presses Next on the directory page.
@@ -346,7 +616,7 @@ Function DirectoryLeave
 FunctionEnd
 
 Function un.onInit
-  !insertmacro CheckNotRunningBody
+  !insertmacro CheckNotRunningBody "un."
   StrCpy $DeleteData 0
 FunctionEnd
 
@@ -366,25 +636,93 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-; Everything SAV writes beside one of its databases, by the names it uses.
-!macro DeleteDatabaseFiles BASE
-  Delete "${DATADIR}\${BASE}.db-wal"
-  Delete "${DATADIR}\${BASE}.db-shm"
-  Delete "${DATADIR}\${BASE}.db-journal"
-  Delete "${DATADIR}\${BASE}.db.tmp"
-  Delete "${DATADIR}\${BASE}.db.new"
-  Delete "${DATADIR}\${BASE}.db.kept-*"
-  Delete "${DATADIR}\${BASE}.db.damaged-*"
-  Delete "${DATADIR}\${BASE}.db.bak"
-  Delete "${DATADIR}\${BASE}.db.bak.tmp"
-  Delete "${DATADIR}\${BASE}.db.bak.new"
-  Delete "${DATADIR}\${BASE}.db.bak.kept-*"
-  Delete "${DATADIR}\${BASE}.db.bak.1"
-  Delete "${DATADIR}\${BASE}.db.bak.1.tmp"
-  Delete "${DATADIR}\${BASE}.db.bak.1.owed"
-  Delete "${DATADIR}\${BASE}.db.bak.1.kept-*"
-  Delete "${DATADIR}\${BASE}.settings.json"
-  Delete "${DATADIR}\${BASE}.settings.json.tmp"
+; 1: a file of SAV's could not be deleted and is still there.
+Var OwnedLeft
+; Deletes one name. NSIS sets the error
+; flag when a file is there and stays there, not when there is none.
+!macro DeleteOwned NAME
+  ClearErrors
+  Delete "${DATADIR}\${NAME}"
+  IfErrors 0 +2
+    StrCpy $OwnedLeft 1
+!macroend
+
+; $R7 = 1 when $R5 consists only of characters in $R6 (an empty text does).
+Function un.OnlyChars
+  StrCpy $R7 1
+  StrCpy $6 0
+  only_next:
+    StrCpy $7 $R5 1 $6
+    StrCmp $7 "" only_done
+    IntOp $6 $6 + 1
+    StrCpy $8 0
+    only_look:
+      StrCpy $9 $R6 1 $8
+      StrCmp $9 "" only_no
+      IntOp $8 $8 + 1
+      StrCmp $9 $7 only_next only_look
+  only_no:
+    StrCpy $R7 0
+  only_done:
+FunctionEnd
+
+; Deletes the files named $R3<date>-<time>$R4, with the counter SAV adds when that
+; name is taken (-2, or 32 hex digits) and the files SQLite puts beside them. A
+; wildcard would not do: "????????-??????" also fits "personal-backup".
+Function un.DeleteDated
+  StrLen $2 $R3
+  FindFirst $3 $4 "${DATADIR}\$R3*"
+  dated_look:
+    StrCmp $4 "" dated_done
+    StrCpy $5 $4 $2
+    StrCmp $5 $R3 0 dated_next     ; the search also answers for short names
+    StrCpy $5 $4 "" $2
+    StrCpy $R6 "0123456789"
+    StrCpy $R5 $5 8
+    StrCpy $0 $5 1 8
+    StrCpy $1 $5 6 9
+    StrCmp $0 "-" 0 dated_next
+    StrCpy $R5 "$R5$1"
+    StrLen $0 $R5
+    StrCmp $0 14 0 dated_next
+    Call un.OnlyChars
+    StrCmp $R7 1 0 dated_next
+    StrCpy $5 $5 "" 15
+    StrLen $1 $R4
+    StrCpy $0 $5 $1
+    StrCmp $0 $R4 0 dated_next
+    StrCpy $5 $5 "" $1
+    StrCpy $0 $5 "" -4
+    StrCmp $0 "-wal" 0 +2
+      StrCpy $5 $5 -4
+    StrCmp $0 "-shm" 0 +2
+      StrCpy $5 $5 -4
+    StrCpy $0 $5 "" -8
+    StrCmp $0 "-journal" 0 +2
+      StrCpy $5 $5 -8
+    StrCmp $5 "" dated_delete
+    StrCpy $0 $5 1
+    StrCmp $0 "-" 0 dated_next
+    StrCpy $R5 $5 "" 1
+    StrCmp $R5 "" dated_next
+    StrCpy $R6 "0123456789abcdef"
+    Call un.OnlyChars
+    StrCmp $R7 1 0 dated_next
+  dated_delete:
+    ClearErrors
+    Delete "${DATADIR}\$4"
+    IfErrors 0 +2
+      StrCpy $OwnedLeft 1
+  dated_next:
+    FindNext $3 $4
+    Goto dated_look
+  dated_done:
+  FindClose $3
+FunctionEnd
+!macro DeleteDated PREFIX SUFFIX
+  StrCpy $R3 "${PREFIX}"
+  StrCpy $R4 "${SUFFIX}"
+  Call un.DeleteDated
 !macroend
 
 Function un.DataPage
@@ -423,70 +761,92 @@ Function un.DataPageLeave
   ${EndIf}
 FunctionEnd
 
-; $R7 = 1 only for a real folder. A junction or link, or anything Windows will
-; not describe, is 0: nothing is ever deleted THROUGH it.
-!macro IsRealFolder PATH
-  StrCpy $R7 0
-  System::Call 'kernel32::GetFileAttributesW(w "${PATH}") i .r0'
-  ${If} $0 <> -1
-    IntOp $1 $0 & 0x400
-    IntOp $2 $0 & 0x10
-    ${If} $1 = 0
-    ${AndIf} $2 <> 0
-      StrCpy $R7 1
-    ${EndIf}
-  ${EndIf}
-!macroend
-
 ; Deletes the files SAV creates, by name, then each folder only if that left
 ; it empty. Never RMDir /r: a file the user put there stays, and so does the
 ; folder around it. $DataResult says what happened, for the closing message.
 Function un.DeleteSavData
+  StrCpy $OwnedLeft 0
   !insertmacro SavIsRunning
   ${If} $R8 = 1
     StrCpy $DataResult "running"
     Return
   ${EndIf}
-  !insertmacro IsRealFolder "${DATADIR}"
-  ${If} $R7 = 0
+  StrCpy $R1 "${DATADIR}"
+  Call un.LookAt
+  ${If} $R2 == "none"
+    StrCpy $DataResult "none"
+    Return
+  ${ElseIf} $R2 != "dir"
+    ; Nothing is ever deleted through a link, or where Windows gives no answer.
     StrCpy $DataResult "link"
     Return
   ${EndIf}
 
   ; The database first. If it is in use it stays, and so must every backup.
+  ClearErrors
   Delete "${DATADIR}\accounts.db"
-  IfFileExists "${DATADIR}\accounts.db" 0 +3
+  IfErrors 0 +3
     StrCpy $DataResult "locked"
     Return
-  !insertmacro DeleteDatabaseFiles "accounts"
-  Delete "${DATADIR}\accounts.before-rekey-*.db*"
-  Delete "${DATADIR}\demo.db"
-  !insertmacro DeleteDatabaseFiles "demo"
-  Delete "${DATADIR}\errors.log"
-  Delete "${DATADIR}\errors.log.1"
+  !define BASE accounts
+  !include "data-files.nsh"
+  !undef BASE
+  !insertmacro DeleteOwned "demo.db"
+  !define BASE demo
+  !include "data-files.nsh"
+  !undef BASE
+  ; Made before "start again on this machine"; one name for both databases.
+  !insertmacro DeleteDated "accounts.before-rekey-" ".db"
+  !insertmacro DeleteDated "accounts.before-rekey-" ".db.tmp"
+  !insertmacro DeleteOwned "errors.log"
+  !insertmacro DeleteOwned "errors.log.1"
   ; Left by the 0.3 to 0.5 previews; nothing reads them now.
-  Delete "${DATADIR}\catalog.json"
-  Delete "${DATADIR}\catalog.json.bak"
-  Delete "${DATADIR}\catalog.json.lock"
-  Delete "${DATADIR}\appearance.txt"
-  Delete "${DATADIR}\appearance.txt.lock"
+  !insertmacro DeleteOwned "catalog.json"
+  !insertmacro DeleteOwned "catalog.json.bak"
+  !insertmacro DeleteOwned "catalog.json.lock"
+  !insertmacro DeleteOwned "appearance.txt"
+  !insertmacro DeleteOwned "appearance.txt.lock"
 
-  !insertmacro IsRealFolder "${DATADIR}\updates"
-  ${If} $R7 = 1
-    Delete "${DATADIR}\updates\update-state.json"
-    Delete "${DATADIR}\updates\update-state.json.tmp"
-    Delete "${DATADIR}\updates\pending-update.json"
-    Delete "${DATADIR}\updates\pending-update.json.tmp"
-    Delete "${DATADIR}\updates\SAV_v*_Setup.exe"
-    Delete "${DATADIR}\updates\SAV_v*_Setup.exe.partial"
-    Delete "${DATADIR}\updates\SAV_v*_Portable_win-x64.zip"
-    Delete "${DATADIR}\updates\SAV_v*_Portable_win-x64.zip.partial"
+  StrCpy $R1 "${DATADIR}\updates"
+  Call un.LookAt
+  ${If} $R2 == "dir"
+    !insertmacro DeleteOwned "updates\update-state.json"
+    !insertmacro DeleteOwned "updates\update-state.json.tmp"
+    !insertmacro DeleteOwned "updates\pending-update.json"
+    !insertmacro DeleteOwned "updates\pending-update.json.tmp"
+    !insertmacro DeleteOwned "updates\SAV_v*_Setup.exe"
+    !insertmacro DeleteOwned "updates\SAV_v*_Setup.exe.partial"
+    !insertmacro DeleteOwned "updates\SAV_v*_Portable_win-x64.zip"
+    !insertmacro DeleteOwned "updates\SAV_v*_Portable_win-x64.zip.partial"
+    ClearErrors
+    FindFirst $1 $2 "${DATADIR}\updates\*.*"
+    IfErrors 0 +2
+      StrCpy $OwnedLeft 1      ; it cannot even be listed
+    FindClose $1
     RMDir "${DATADIR}\updates"
+  ${ElseIf} $R2 != "none"
+    StrCpy $OwnedLeft 1
   ${EndIf}
+
+  ; "Deleted" is said only when the folder itself is gone. A folder that will
+  ; not be listed looks empty, so what is left in it is never guessed.
   RMDir "${DATADIR}"
-  StrCpy $DataResult "deleted"
-  IfFileExists "${DATADIR}\*.*" 0 +2
+  StrCpy $R1 "${DATADIR}"
+  Call un.LookAt
+  ${If} $R2 == "none"
+    StrCpy $DataResult "deleted"
+    Return
+  ${EndIf}
+  ClearErrors
+  FindFirst $1 $2 "${DATADIR}\*.*"
+  IfErrors 0 +2
+    StrCpy $OwnedLeft 1
+  FindClose $1
+  ${If} $OwnedLeft = 1
+    StrCpy $DataResult "partial"
+  ${Else}
     StrCpy $DataResult "left"
+  ${EndIf}
 FunctionEnd
 
 ; ------------------------------------------------------------------ install
@@ -503,53 +863,75 @@ Section "${APPNAME}" SecMain
     Abort
   dirok:
 
-  ; Update mode keeps the current program files until the new ones are in.
-  ; If the copy cannot be made, nothing is overwritten.
-  StrCmp $UpdateMode 1 0 rollback_done
-    InitPluginsDir
-    CreateDirectory "$PLUGINSDIR\rollback"
-    ClearErrors
-    CopyFiles /SILENT "$INSTDIR\*.*" "$PLUGINSDIR\rollback"
-    IfErrors 0 rollback_done
-      SetErrorLevel 4
-      DetailPrint "Could not keep a copy of the current program files; nothing was changed."
-      Abort
-  rollback_done:
+  ; Before anything is copied, written or deleted: none of it through a link.
+  Call CheckProgramPaths
+  StrCmp $BadPath "" pathsok
+    SetErrorLevel 2
+    DetailPrint "Nothing was changed. $BadWhy: $BadPath"
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} was not installed, and nothing was changed.$\n$\n$BadWhy:$\n$BadPath"
+    Abort
+  pathsok:
 
-  StrCmp $UpdateMode 1 0 +3
+  StrCpy $FolderWasThere 0
+  StrCpy $R1 $INSTDIR
+  Call LookAt
+  StrCmp $R2 "dir" 0 +2
+    StrCpy $FolderWasThere 1
+  ; The same two signs the folder check above accepts. Without either the folder
+  ; is new or empty, so whatever is in it after a failure is this setup's.
+  ${If} ${FileExists} "$INSTDIR\${OWNERMARK}"
+  ${OrIf} ${FileExists} "$INSTDIR\${EXENAME}"
+    StrCpy $HadInstall 1
+    DetailPrint "Keeping a copy of the current version until the new one is in place."
+  ${EndIf}
+  Call KeepPrevious
+  ${If} $SaveFailed = 1
+    SetErrorLevel 4
+    DetailPrint "Could not keep a copy of the current program files; nothing was changed."
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} was not installed, and nothing was changed.$\n$\nThe setup first keeps a copy of the version you have now, and could not make it. Check that the disk is not full, then try again."
+    Abort
+  ${EndIf}
+
+  ${If} $UpdateMode = 1
     WriteRegStr HKCU "${UPDATEKEY}" "UpdateResult" "started:${VERSION}"
-    StrCpy $FilesTouched 1
+  ${EndIf}
+  StrCpy $FilesTouched 1
 
   SetOutPath "$INSTDIR"
   SetOverwrite on
 
-  ; The whole self-contained publish, including the runtime subfolders.
+  ; The whole self-contained publish, including the runtime subfolders. A file
+  ; that cannot be written aborts here, or when the user presses Cancel.
   File /r "${SOURCE}\*.*"
 
   ; What earlier versions installed and this one does not. After the new files,
-  ; so a failed copy never reaches it; a failed update's rollback copy has them.
+  ; so a failed copy never reaches it.
+  !define EACHFILE DropFile
   !include "obsolete-files.nsh"
+  !undef EACHFILE
 
   ; Marks this directory as one the installer created. The uninstaller refuses
-  ; to delete anything without it, so its patterns can never run over a folder
-  ; it did not make -- not through a stale InstallDir registry value, not
-  ; through a hand-edited UninstallString, not through a copied Uninstall.exe.
+  ; to delete anything without it, so it can never run over a folder it did not
+  ; make -- not through a stale InstallDir registry value, not through a
+  ; hand-edited UninstallString, not through a copied Uninstall.exe.
+  ; Unlike File, none of the following stops by itself when it fails.
+  ClearErrors
   FileOpen $0 "$INSTDIR\${OWNERMARK}" w
   FileWrite $0 "${APPNAME} ${VERSION}$\r$\n"
   FileWrite $0 "Created by the installer. The uninstaller will not clean up without this file.$\r$\n"
   FileClose $0
-
-  WriteRegStr HKCU "Software\${SHORTNAME}" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\${SHORTNAME}" "Version"    "${VERSION}"
-
-  CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortCut  "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
-  CreateShortCut  "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
-
+  IfErrors main_failed
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  IfErrors main_failed
+  ${GetSize} "$INSTDIR" "/S=0K" $R0 $1 $2
 
-  ; Appear in Settings > Apps, under the current user only.
-  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  ; The registration, after every file. Appears in Settings > Apps, under the
+  ; current user only.
+  ClearErrors
+  WriteRegStr HKCU "${UPDATEKEY}" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${UPDATEKEY}" "Version"    "${VERSION}"
   WriteRegStr   HKCU "${REGKEY}" "DisplayName"     "${APPNAME}"
   WriteRegStr   HKCU "${REGKEY}" "DisplayVersion"  "${VERSION}"
   WriteRegStr   HKCU "${REGKEY}" "Publisher"       "${PUBLISHER}"
@@ -559,7 +941,20 @@ Section "${APPNAME}" SecMain
   WriteRegStr   HKCU "${REGKEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
-  WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" "$0"
+  WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" "$R0"
+  IfErrors 0 main_complete
+  main_failed:
+    DetailPrint "The setup could not be completed."
+    Abort
+  main_complete:
+  StrCpy $FilesTouched 2
+
+  ; From here on nothing undoes the setup: a shortcut that cannot be written is
+  ; no reason to take the new version away again.
+  SetOutPath "$INSTDIR"
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortCut  "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0
+  CreateShortCut  "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
 
   ; Update mode: record completion, then start the upgraded SAV. It reports
   ; success only with this record AND the target version running.
@@ -631,12 +1026,15 @@ FunctionEnd
 
 ; ---------------------------------------------------------------- uninstall
 
-; Removes one subdirectory of $INSTDIR if it exists.
 Section "Uninstall"
   ; Refuse outright to touch a directory this installer did not create. Without
   ; this gate every pattern below would run inside whatever folder $INSTDIR
   ; happens to name, and $INSTDIR comes from the registry or the command line.
   IfFileExists "$INSTDIR\${OWNERMARK}" 0 notours
+  ; Everything is looked at before the first delete, so a refusal leaves SAV
+  ; whole. Through a linked folder the names below would be somebody else's.
+  Call un.CheckProgramPaths
+  StrCmp $BadPath "" 0 unsafe
 
   ; Remove only what the installer put here. $INSTDIR is NOT deleted blindly:
   ; if the user chose an existing folder, RMDir /r would take their files too.
@@ -646,9 +1044,9 @@ Section "Uninstall"
   ; root-level DLLs and left 157 files behind — found by actually running an
   ; uninstall and counting, not by reading the script.
   ; Every path this build installs, one Delete per file and a NON-recursive
-  ; RMDir per directory, deepest first. Generated by tools/package.ps1 from
-  ; the very tree the installer packs with File /r above, so the two cannot
-  ; drift apart.
+  ; RMDir per directory, deepest first. Generated by
+  ; tools/Write-ProgramLists.ps1 from the very tree the installer packs with
+  ; File /r above, so the two cannot drift apart.
   ;
   ; This replaced wildcard deletes (*.dll *.exe *.json *.md *.pdb) and
   ; RMDir /r over fourteen hardcoded culture folders. A canary install showed
@@ -660,7 +1058,12 @@ Section "Uninstall"
   ;
   ; A missing manifest is a build failure here, not a silent fall back to
   ; wildcards -- that is deliberate.
-  !include "uninstall-files.nsh"
+  !define EACHFILE DropFile
+  !define EACHDIR  DropDir
+  !include "program-files.nsh"
+  !include "program-dirs.nsh"
+  !undef EACHFILE
+  !undef EACHDIR
 
   Delete "$INSTDIR\${OWNERMARK}"
   Delete "$INSTDIR\Uninstall.exe"
@@ -709,7 +1112,10 @@ Section "Uninstall"
       StrCpy $R6 "Your SAV data was deleted. Your Steam accounts are unaffected."
       ${Break}
     ${Case} "left"
-      StrCpy $R6 "Your SAV data was deleted, but this folder still holds files that SAV did not create or could not delete:$\n${DATADIR}$\n$\nYour Steam accounts are unaffected."
+      StrCpy $R6 "Your SAV data was deleted. This folder still holds other files, which SAV did not create, so they were left alone:$\n${DATADIR}$\n$\nYour Steam accounts are unaffected."
+      ${Break}
+    ${Case} "partial"
+      StrCpy $R6 "NOT all of your SAV data was deleted. Some of it is in use by another program, is behind a link, or Windows did not allow it. What is left can include a copy of your account list:$\n${DATADIR}$\n$\nClose other programs and delete that folder yourself if you want it gone. Your Steam accounts are unaffected."
       ${Break}
     ${Case} "running"
       StrCpy $R6 "Your SAV data was NOT deleted, because a copy of ${APPNAME} is running. It is still at:$\n${DATADIR}"
@@ -718,7 +1124,7 @@ Section "Uninstall"
       StrCpy $R6 "Your SAV data was NOT deleted, because another program is using it. It is still at:$\n${DATADIR}"
       ${Break}
     ${Case} "link"
-      StrCpy $R6 "Your SAV data was NOT deleted, because its folder is a link to somewhere else:$\n${DATADIR}"
+      StrCpy $R6 "Your SAV data was NOT deleted, because its folder is a link to somewhere else, or Windows does not allow access to it:$\n${DATADIR}"
       ${Break}
     ${Default}
       StrCpy $R6 "Your account list and backups were kept at:$\n${DATADIR}$\n$\nYour Steam accounts are unaffected."
@@ -727,6 +1133,13 @@ Section "Uninstall"
   IfSilent +2
     MessageBox MB_OK|MB_ICONINFORMATION "${APPNAME} has been removed.$\n$\n$R6"
   Return
+
+  unsafe:
+    SetErrorLevel 2
+    DetailPrint "Nothing was removed. $BadWhy: $BadPath"
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} was NOT removed, and nothing was deleted.$\n$\n$BadWhy:$\n$BadPath$\n$\nRemove the link, or allow access, and uninstall again."
+    Return
 
   notours:
     ; Non-zero error level so a scripted uninstall can tell this apart from

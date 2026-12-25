@@ -64,11 +64,13 @@ internal static class StagingFolder
         if (IsRedirected(stagingDirectory)) return false;
         var path = Path.Combine(stagingDirectory, fileName);
         var tmp = path + ".tmp";
+        var created = false;
         try
         {
             File.Delete(tmp);
             using (var file = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                created = true;
                 JsonSerializer.Serialize(file, value);
                 // The contents before the name: a power cut must not leave the
                 // real name on a file whose bytes never reached the drive.
@@ -79,7 +81,8 @@ internal static class StagingFolder
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            try { File.Delete(tmp); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+            // Only what this call made.
+            try { if (created) File.Delete(tmp); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
             return false;
         }
     }

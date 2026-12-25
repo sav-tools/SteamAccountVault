@@ -28,6 +28,7 @@ internal static class Program
                 case "a-create": TwoUsers.CreateAsA(dir); break;
                 case "b-check": TwoUsers.CheckAsB(dir); break;
                 case "a-return": TwoUsers.ReturnToA(dir); break;
+                case "recovery-files": RecoveryFiles(dir); break;
                 case "app-variants": AppCases.Variants(dir); break;
                 case "app-seed": AppCases.Seed(dir); break;
                 case "app-scan": AppCases.Scan(dir); break;
@@ -42,6 +43,21 @@ internal static class Program
         Console.Out.Flush();
         Environment.Exit(T.Failed == 0 ? 0 : 1);   // a case that hung is still running
         return 0;
+    }
+
+    /// <summary>
+    /// For tools/installer-test: fills SAV's data folder with files its own
+    /// shipped recovery code leaves, and lists them.
+    /// </summary>
+    private static void RecoveryFiles(string dir)
+    {
+        RecoveryArtifacts.Make(dir, "accounts", 3001);
+        RecoveryArtifacts.Make(dir, "demo", 3101);
+        foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            T.Note("made " + Path.GetRelativePath(dir, f));
+        T.Check("the note about owed work is there", File.Exists(Path.Combine(dir, "accounts.db.owed")));
+        T.Check("a backup set aside from .bak.new is there, and is a whole database",
+            Directory.GetFiles(dir, "accounts.db.bak.new.kept-*").Any(SAV.Infrastructure.AccountStore.IsIntactDatabase));
     }
 }
 

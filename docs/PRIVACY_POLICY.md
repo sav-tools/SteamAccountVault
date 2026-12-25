@@ -20,8 +20,9 @@ Everything stays on your machine, in `%LOCALAPPDATA%\SteamAccountVault\`:
 | Your aliases, groups, favourites, colours, notes | Organising your own list. Aliases, groups and notes are encrypted with Windows DPAPI for your Windows account |
 | Steam account names and SteamIDs | Matching your labels to Steam's accounts |
 | Switch history (when, which outcome, verified or not) | The activity view |
-| Backup copies of that database: `accounts.db.bak`, the one before it (`accounts.db.bak.1`), and any copy SAV sets aside during a recovery | Recovery if it is lost or damaged |
-| Your settings: language, theme, view, app lock, daily update check (`settings.json`) | Remembering your choices |
+| Backup copies of that database: `accounts.db.bak`, the one before it (`accounts.db.bak.1`), copies SAV sets aside during a recovery (names with `.kept-`, `.damaged-` or `before-rekey-` and a date), and unfinished ones (`.tmp`, `.new`) | Recovery if it is lost or damaged |
+| A note that a backup still has to be protected (`accounts.db.owed`) | Finishing a recovery safely |
+| Your settings: language, theme, view, app lock, daily update check (`accounts.settings.json`) | Remembering your choices |
 | Downloaded update packages, the newest version seen and a note about an update in progress (`updates\`) | Updating safely |
 | An error log, with identifiers removed before writing | Diagnosing faults |
 
@@ -116,7 +117,9 @@ visibility.
 ## Removing everything
 
 Uninstall SAV from Windows Settings and choose **Delete my SAV data** when asked;
-it is kept unless you do. For a portable copy, delete the folder you unzipped it
+it is kept unless you do. If another program is using one of the files, or Windows
+does not allow it to be deleted, the uninstaller tells you that something is left;
+delete the folder yourself then. For a portable copy, delete the folder you unzipped it
 into and `%LOCALAPPDATA%\SteamAccountVault`. That is all of it. Your Steam accounts and
 sessions are untouched, because SAV never held them.
 

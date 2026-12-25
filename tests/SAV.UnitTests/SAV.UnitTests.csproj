@@ -10,6 +10,12 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The same scenario the installer test runs against the shipped files. -->
+    <Compile Include="../../tools/security-test/RecoveryArtifacts.cs" Link="RecoveryArtifacts.cs" />
+    <!-- What the real-Steam test does, run here on simulated Steam. -->
+    <Compile Include="../SAV.IntegrationTests/DryRunCheck.cs" Link="DryRunCheck.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/SAV.Core/SAV.Core.csproj" />
     <ProjectReference Include="../../src/SAV.Steam/SAV.Steam.csproj" />
     <ProjectReference Include="../../src/SAV.Diagnostics/SAV.Diagnostics.csproj" />

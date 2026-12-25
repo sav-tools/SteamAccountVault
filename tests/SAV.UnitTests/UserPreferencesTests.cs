@@ -149,6 +149,19 @@ public sealed class UserPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void A_temporary_name_somebody_took_in_between_is_never_opened()
+    {
+        // Between removing a leftover and writing, the name can be taken again.
+        // The write must then fail, not land in that file.
+        var taken = Path.Combine(_dir, "taken.tmp");
+        File.WriteAllText(taken, "somebody else's");
+
+        Assert.Throws<IOException>(() => UserPreferences.CreateNew(taken).Dispose());
+
+        Assert.True(File.ReadAllText(taken) == "somebody else's", "the existing file was changed");
+    }
+
+    [Fact]
     public void A_link_left_at_the_temporary_name_is_not_written_through()
     {
         var other = Path.Combine(_dir, "someone-elses.txt");

@@ -2057,3 +2057,37 @@ the three new switches.
 
 Not exercised for real: cancelling a switch, and a failed registry write. Those
 paths are covered by simulation only, and were not provoked on real accounts.
+
+## 1.0.4 before signing: switches and Steam restarts (2026-12-25)
+
+Run with the user's approval on the portable 1.0.4 of public commit `3bbe693`
+(program file SHA-256 `093773c0...`), on the user's real SAV data, after a backup.
+The user made every click. A read-only watcher recorded Steam's own registry
+values, processes and login records. Letters stand for accounts: A and B start
+online, C starts offline.
+
+| Step | SAV | Steam's own values |
+|---|---|---|
+| C offline -> A online | `Completed` | client 15:53:33, active A at 15:53:38 |
+| A online -> B online | `Completed` | client 15:53:57, active B at 15:53:59 |
+| Steam closed and reopened by hand, online | not involved | client 15:54:46, active B at 15:54:48 |
+| B online -> C offline | `OfflineSessionVerified` | client 15:55:12, login record 15:55:13, nobody signed in online |
+| Steam closed and reopened by hand, offline | not involved | client 15:55:34, new login record 15:55:36 |
+
+All 9 records, the settings and the 28 older history rows were identical to the
+backup afterwards, and the history held the three new switches. The row of the
+first one names no account, because account A has no saved record in SAV.
+
+**That build was not the final one.** After it, an independent review led to
+changes in the installer and uninstaller, in how settings are saved, in the name
+given to one backup file (now made in one place, the same as before) and in the
+tests. Nothing that switches accounts, reads Steam or verifies a switch changed,
+so the switches were not repeated.
+
+The read-only tests against the real client passed 8 of 8 with Steam closed. With
+Steam in an offline session one of them failed: it picked the account in use as
+its target. The test was wrong, not SAV; a corrected copy passed 8 of 8. The
+correction in the source then failed once, because a game was running and SAV
+refuses every switch during a game. With that state added it passed 8 of 8, with
+Steam still offline and the game still running. All these states also run on
+simulated Steam now (`DryRunCheckTests`).

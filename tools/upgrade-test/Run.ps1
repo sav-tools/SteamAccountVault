@@ -80,6 +80,18 @@ function Get-RealBaseline {
         'Steam login settings' = (Get-RegDigest 'HKCU:\Software\Valve\Steam' @('AutoLoginUser', 'RememberPassword'))
     }
 }
+# Everything a failed upgrade must leave alone.
+function Get-State {
+    $vals = { param($p) (Get-Item $p).GetValueNames() | Where-Object { $_ -ne 'UpdateResult' } | Sort-Object }
+    [ordered]@{
+        'program folder'  = (Get-TreeDigest $testInstall)
+        'uninstall entry' = (Get-RegDigest $testUninst @(& $vals $testUninst))
+        'app key'         = (Get-RegDigest $testReg @(& $vals $testReg))
+        'Start menu'      = (Get-TreeDigest $testMenu)
+        'desktop icon'    = $(if (Test-Path -LiteralPath $testLink) { (Get-FileHash -LiteralPath $testLink).Hash } else { 'none' })
+        'data folder'     = (Get-TreeDigest $testData)
+    }
+}
 function Get-SavPids { @(Get-Process -Name 'SteamAccountVault' -ErrorAction SilentlyContinue | ForEach-Object Id | Sort-Object) -join ',' }
 
 # ------------------------------------------------------------ preconditions
@@ -167,8 +179,8 @@ try {
     # E stops at that very file, so it cannot show that rollback removes it.
     # The installer packs the top folder first (capitals before lower case), then
     # the language folders; zh-Hant is the last of them. The lock also stops the
-    # copy back of that one file, so the honest record is "restore-failed" while
-    # the folder is in fact the old one.
+    # copy back of that one file, but it was never written, and the installer
+    # can tell: same length and write time as the copy it took.
     $handle = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read')
     $before = Get-TreeDigest $testInstall
     $seen = $false
@@ -179,8 +191,47 @@ try {
     Check $seen 'G  the renamed file was written before the failure'
     Check ($p.ExitCode -eq 5) "G  the failed update says so (exit $($p.ExitCode), 5 expected)"
     Check ((Get-TreeDigest $testInstall) -eq $before) 'G  program folder byte-identical to before the attempt'
-    Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restore-failed') 'G  the installer recorded "restore-failed"'
+    Check ((Get-ItemProperty $testReg).UpdateResult -eq 'restored') 'G  the installer recorded "restored"'
     Check ((Get-ItemProperty $testUninst).DisplayVersion -eq '1.0.3') 'G  uninstall entry still says 1.0.3'
+
+    # --------------- I. an upgrade BY HAND (no /UPDATE) that fails part-way
+    # The files, the uninstaller, the mark, the registration, the shortcuts and
+    # the data must all be what they were, wherever the failure comes.
+    Remove-ItemProperty $testReg UpdateResult
+    foreach ($at in @(@('cs\WindowsBase.resources.dll', 'early, in the first language folder'), @('zh-Hant\WindowsBase.resources.dll', 'late, in the last one'),
+                      @('.sav-install', 'after all program files, at the ownership mark'), @('Uninstall.exe', 'last of all, at the uninstaller'))) {
+        $before = Get-State
+        $handle = [IO.File]::Open((Join-Path $testInstall $at[0]), 'Open', 'Read', 'Read')
+        $seen = $false
+        $p = Start-Process -FilePath $setupNewU -ArgumentList '/S' -PassThru
+        while (-not $p.HasExited) { if (Test-Path -LiteralPath (Join-Path $testInstall $newOnly[0])) { $seen = $true }; Start-Sleep -Milliseconds 20 }
+        $handle.Dispose(); $handle = $null
+        Check ($seen -and $p.ExitCode -eq 5) "I  $($at[1]): new files were written, then it failed (exit $($p.ExitCode), 5 expected)"
+        $after = Get-State
+        foreach ($k in $before.Keys) { Check ($after[$k] -eq $before[$k]) "I  $($at[1]): $k as before" }
+        Check ($null -eq (Get-ItemProperty $testReg).UpdateResult) "I  $($at[1]): no update record, since SAV did not start this"
+    }
+
+    # ------------------- J. a file that really cannot be put back is counted
+    # A library is held only after it has been replaced, so the old one is gone
+    # from the folder and the copy back fails.
+    $handle = [IO.File]::Open((Join-Path $testInstall 'zh-Hant\WindowsBase.resources.dll'), 'Open', 'Read', 'Read'); $h2 = $null
+    $victim = Join-Path $testInstall 'SAV.Core.dll'; $was = (Get-FileHash -LiteralPath $victim).Hash
+    $p = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -PassThru
+    while (-not $p.HasExited -and -not $h2) {
+        try {
+            $t = [IO.File]::Open($victim, 'Open', 'Read', 'Read')
+            $now = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($t)).Replace('-', '')
+            if ($now -ne $was -and $t.Length -eq (Get-Item (Join-Path "$pNew-u" 'SAV.Core.dll')).Length) { $h2 = $t } else { $t.Dispose() }
+        } catch { }
+        Start-Sleep -Milliseconds 5
+    }
+    $p.WaitForExit(); $handle.Dispose(); $handle = $null; if ($h2) { $h2.Dispose() }
+    Check ($null -ne $h2) 'J  a replaced program file was held open'
+    Check ($p.ExitCode -eq 5 -and (Get-ItemProperty $testReg).UpdateResult -eq 'restore-failed') 'J  the installer recorded "restore-failed"'
+    $r = Start-Process -FilePath $setupOldU -ArgumentList '/S' -Wait -PassThru
+    Check ($r.ExitCode -eq 0 -and (Get-Item $victim).Length -gt 0 -and (Get-FileHash -LiteralPath $victim).Hash -eq $was) 'J  running the old setup again repairs it'
+    Remove-Item -LiteralPath (Join-Path $testInstall $newOnly[0]) -ErrorAction SilentlyContinue
 
     # ------------------------------ F. the same update, with nothing in its way
     $r = Start-Process -FilePath $setupNewU -ArgumentList '/S', '/UPDATE' -Wait -PassThru

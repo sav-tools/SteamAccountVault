@@ -15,12 +15,17 @@ Everything else in SAV looks and works as before.
   menu entry stays.
 - **Your choice when uninstalling.** The uninstaller asks whether to keep your
   SAV data or delete it. It keeps it unless you choose and confirm otherwise.
-  Steam is never touched.
+  Steam is never touched. If a file of SAV's cannot be deleted, it says so.
 - **Cleaner upgrades.** An upgrade now removes program files that the new
   version no longer has. Files you put in the folder yourself are left alone.
-- **Safer failed updates.** If an update fails part-way, every old file is put
-  back. Before, up to one language folder could stay on the new version.
-
+- **Safer failed upgrades.** If an upgrade fails part-way or you cancel it, SAV's
+  setup puts the old version back, whether you ran it by hand or SAV did. Before,
+  running the setup by hand had no way back, and an update from inside SAV could
+  leave one language folder on the new version. If a file cannot be put back, the
+  setup says so.
+- **Links in the program folder.** If SAV's program folder, or a file or folder
+  of SAV's in it, is a link to somewhere else, setup and uninstall stop and
+  change nothing.
 - **Damaged Steam files.** A badly damaged Steam settings file could freeze
   SAV's window. It no longer can.
 - **A clearer warning.** If a record in SAV's own database is damaged, the
@@ -36,10 +41,12 @@ released.
 remembered sessions are not touched. The database format is unchanged.
 
 **How far this has been tested.** Everything was built and tested on one Windows
-11 machine; no second machine and no Windows 10 system have run it. When
-these files were built, the real Steam switches had been made with 1.0.3, not
-with this version. The code that switches accounts is the same; only the reading
-of damaged Steam files changed. Details: `docs/TEST_REPORT_1.0.4.md`.
+11 machine; no second machine and no Windows 10 system have run it, so Windows
+11 is the only system this version is known to work on. Three real Steam switches
+and two Steam restarts were made with a build of 1.0.4 just before its last
+changes, and all were confirmed. Those last changes are in the installer, in
+saving settings and in the tests, not in the code that switches accounts.
+Details: `docs/TEST_REPORT_1.0.4.md`.
 
 SAV has been able to update itself since 1.0.3. From 1.0.2 or earlier, install
 1.0.4 by hand over it. The installer is not Authenticode-signed, so Windows
@@ -62,11 +69,15 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
   إصدارها <span dir="ltr">3.54.0</span> عشر مشكلات أمنية منشورة.
 - **اختصار على سطح المكتب.** يعرضه المثبّت، وهو مفعّل افتراضيًا. ويبقى اختصار قائمة ابدأ.
 - **القرار لك عند إلغاء التثبيت.** يسألك برنامج الإزالة هل تحتفظ ببيانات <span dir="ltr">SAV</span> أم تحذفها.
-  ويحتفظ بها ما لم تختر الحذف وتؤكّده. ولا يُمسّ <span dir="ltr">Steam</span> أبدًا.
+  ويحتفظ بها ما لم تختر الحذف وتؤكّده. ولا يُمسّ <span dir="ltr">Steam</span> أبدًا. وإذا تعذّر حذف ملف من ملفات <span dir="ltr">SAV</span> فإنه يخبرك بذلك.
 - **ترقية أنظف.** تزيل الترقية الآن ملفات البرنامج التي لم يعد الإصدار الجديد
   يحتويها. أما الملفات التي وضعتها أنت في المجلد فتبقى كما هي.
-- **تحديث فاشل أكثر أمانًا.** إذا فشل التحديث في منتصفه تعود كل الملفات القديمة إلى
-  مكانها. كان من الممكن سابقًا أن يبقى مجلد لغة واحد على الإصدار الجديد.
+- **ترقية فاشلة أكثر أمانًا.** إذا فشلت الترقية في منتصفها أو ألغيتها يعيد المثبّت
+  الإصدار القديم، سواء شغّلته أنت أو شغّله <span dir="ltr">SAV</span>. لم يكن هناك سابقًا رجوع عند تشغيل المثبّت
+  يدويًا، وكان التحديث من داخل <span dir="ltr">SAV</span> قد يترك مجلد لغة واحدًا على الإصدار الجديد. وإذا تعذّرت
+  إعادة ملف فإن المثبّت يخبرك بذلك.
+- **الروابط داخل مجلد البرنامج.** إذا كان مجلد <span dir="ltr">SAV</span> أو أحد ملفاته أو مجلداته رابطًا إلى مكان
+  آخر، يتوقف التثبيت أو الإزالة ولا يتغيّر شيء.
 - **ملفات <span dir="ltr">Steam</span> التالفة.** كان ملف إعدادات شديد التلف من <span dir="ltr">Steam</span> قد يجمّد نافذة <span dir="ltr">SAV</span>، ولم يعد
   ذلك ممكنًا.
 - **تحذير أوضح.** إذا تلف سجل في قاعدة بيانات <span dir="ltr">SAV</span> نفسه فإن التحذير يذكر ذلك الآن. وكان
@@ -81,8 +92,10 @@ is in `docs/RELEASE_NOTES_1.0.3.md`.
 جلسات <span dir="ltr">Steam</span> المحفوظة. وصيغة قاعدة البيانات لم تتغيّر.
 
 **مدى الاختبار.** بُني كل شيء واختُبر على جهاز واحد يعمل بنظام <span dir="ltr">Windows 11</span>؛ ولم يُشغَّل
-على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>. وعند بناء هذه الملفات كانت عمليات التبديل الحقيقية في <span dir="ltr">Steam</span> قد أُجريت بالإصدار
-<span dir="ltr">1.0.3</span> وليس بهذا الإصدار، والشيفرة التي تبدّل الحسابات هي نفسها، ولم يتغيّر سوى قراءة ملفات <span dir="ltr">Steam</span> التالفة. التفاصيل في
+على جهاز ثانٍ ولا على <span dir="ltr">Windows 10</span>، لذلك <span dir="ltr">Windows 11</span> هو النظام الوحيد الذي ثبت أن هذا الإصدار
+يعمل عليه. أُجريت ثلاث عمليات تبديل حقيقية في <span dir="ltr">Steam</span> وإعادتا تشغيل له بنسخة من <span dir="ltr">1.0.4</span> بُنيت
+قبل آخر التغييرات مباشرة، وتأكّد نجاحها كلها. وتلك التغييرات الأخيرة في المثبّت وحفظ الإعدادات
+والاختبارات، وليست في الشيفرة التي تبدّل الحسابات. التفاصيل في
 <span dir="ltr">`docs/TEST_REPORT_1.0.4.md`</span>.
 
 يستطيع <span dir="ltr">SAV</span> تحديث نفسه منذ الإصدار <span dir="ltr">1.0.3</span>. إن كان لديك <span dir="ltr">1.0.2</span> أو أقدم فثبّت
