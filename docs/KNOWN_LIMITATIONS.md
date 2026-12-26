@@ -57,8 +57,8 @@ Version 1.0.4, 2026-12-25. Read this before relying on SAV.
 - **Switching while Steam is mid-update.**
 - **Windows 10**, and any computer other than the one described above. Whether SAV
   works on Windows 10 is not known.
-- **An update installed from a release published on GitHub.** See "Updates"
-  at the end.
+- **A failed update from a release published on GitHub.** One successful update has
+  been made that way; see "Updates" at the end.
 
 ## Not built
 
@@ -747,5 +747,7 @@ application, and nothing stops a future edit breaking it silently.
   and shows it; extracting it is up to you.
 - **One end-to-end machine.** The update flow was tested end to end on one
   Windows 11 machine, in an isolated test identity, with a local release folder
-  instead of GitHub. The GitHub transport is covered by unit tests against a
-  simulated server and by one measured redirect chain, not by a live release.
+  instead of GitHub. After publication, one real update from 1.0.3 to 1.0.4 was made
+  from the GitHub release on the same computer, and it succeeded. A download from
+  GitHub that fails or is tampered with is covered by unit tests against a simulated
+  server, not by a live release. A portable copy has not been updated from GitHub.

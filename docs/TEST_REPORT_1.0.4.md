@@ -12,6 +12,9 @@ result. The recovery grid, the database crash tests, hostile input, the 20 kills
 two-user test and the real window were run on `1dd9b8f`; the program's source code has
 not changed since. The logs are kept outside the packages.
 
+The section "After publication" was added on 2026-12-26, after the release. The copy
+inside the packages does not have it.
+
 ## What changed, and so what was tested
 
 1.0.4 replaces the .NET runtime (10.0.15 to 10.0.16) and SQLite (3.53.4 to
@@ -240,4 +243,23 @@ were not repeated. Details: `REAL_TEST_RESULTS.md`.
 - **Windows 10, or a second computer.** Windows 11 is the only system this version
   is known to work on. The Sandbox is a clean Windows, but of the same version, on
   the same computer, with an administrator account and no Steam.
-- **An update downloaded from GitHub.** Not possible before publication.
+- **A failed update from GitHub.** Failures were tested with local files only.
+
+## After publication: one update from GitHub
+
+On 2026-12-26 the published release was downloaded without signing in to GitHub. All
+seven files were identical to the signed ones, and the signature was valid.
+
+The installed 1.0.3 on the same Windows 11 computer was then updated from inside SAV,
+with the user's real SAV data, after a backup. The user made every click.
+
+| Check | Result |
+|---|---|
+| SAV's own result, as reported by the user | "Updated to version 1.0.4" |
+| Installer record | `started:1.0.4`, then `installed:1.0.4` |
+| Program files | all 422 identical to the signed 1.0.4 |
+| SAV's database | byte for byte unchanged: 9 records, 31 history rows |
+| Steam | kept running; its account list and the account it starts with unchanged |
+| Downloaded setup | removed after the update |
+
+This is one update on one computer. No account was switched in this test.
