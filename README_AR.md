@@ -226,8 +226,4 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 test
 - [تقرير الجدوى](docs/FEASIBILITY_REPORT.md) — النتائج المحاكاة
 - [نتائج الاختبار الحقيقي](docs/REAL_TEST_RESULTS.md) — نتائج <span dir="ltr">Steam</span> الحقيقي، منفصلة دائمًا
 
-## الترخيص
-
-<span dir="ltr">MIT</span>. لم يُنسخ أي كود من <span dir="ltr">TcNo Account Switcher</span> (رخصة <span dir="ltr">GPLv3</span>) ولا من أي مشروع آخر.
-
 </div>

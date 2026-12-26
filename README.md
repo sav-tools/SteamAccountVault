@@ -248,7 +248,3 @@ the release signature as [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) describes
 - [Feasibility report](docs/FEASIBILITY_REPORT.md) — simulated results
 - [Real test results](docs/REAL_TEST_RESULTS.md) — real-Steam results, kept separate
 - [Security](docs/SECURITY.md) · [Threat model](docs/THREAT_MODEL.md) · [Privacy](docs/PRIVACY_POLICY.md)
-
-## Licence
-
-MIT. No code was copied from TcNo Account Switcher (GPLv3) or any other project.
